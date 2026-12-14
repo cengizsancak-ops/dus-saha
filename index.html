@@ -370,7 +370,7 @@ function loop(){
    const R=37,cl=v=>Math.max(-1,Math.min(1,v));$('bub').style.transform=`translate(${cl(k.bx*3)*R}px,${cl(k.by*3)*R}px)`;
    $('hint').textContent=ok?(($('auto').checked&&t.v!=='yakin')?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
    if(ok&&!qrOn&&performance.now()>qrPause){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
-  if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.';
+  if(qrOn)$('hint').textContent=`QR aranıyor… (${qrPass} kare tarandı${qrDet?'':', jsQR'}). Kodu ekranın ortasına getirin.`;
   if(qrOn)scanQR();
  }
  requestAnimationFrame(loop);
@@ -392,6 +392,7 @@ function snap(){
  process(c);
 }
 function process(c){
+ if(window.jsQR){const v=decodeQR(c);if(v){gotQR(v);return}}
  frozen=true;const t=tr();$('still').src=c.toDataURL('image/jpeg',.85);$('still').hidden=false;$('retake').hidden=false;drawGuide();
  if(S.dl)c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(`${$('geno').value}_T${$('rep').value}_${t.id}_${stamp()}.jpg`).replace(/[^\w.\-]+/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/jpeg',.9);
  if(!t.auto){$('res').innerHTML='<div class="res">Fotoğraf alındı. Bu özellik elle skorlanır: yukarıdan kodu seçin.</div>';return}
@@ -417,18 +418,23 @@ function gotQR(v){qrOn=false;qrPause=performance.now()+4000;okSince=0;$('qr').te
  $('hint').textContent='QR okundu. 4 saniye otomatik çekim yok.';}
 // Yerleşik okuyucu (Android Chrome) yoksa uygulamayla gelen jsQR kullanılır (iPhone, iPad, diğerleri)
 const qc=document.createElement('canvas'),qx=qc.getContext('2d',{willReadFrequently:true});
+let qrPass=0;
 function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!window.jsQR)return null;
+ const opt={inversionAttempts:'attemptBoth'};
+ // 1) bütün kare, küçültülmüş  2) ortadaki bölge, tam çözünürlükte (küçük/uzak kodlar için)
  const w=Math.min(800,sw),h=Math.round(sh*w/sw);qc.width=w;qc.height=h;qx.drawImage(src,0,0,w,h);
- const r=jsQR(qx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});return r?r.data:null}
+ let r=jsQR(qx.getImageData(0,0,w,h).data,w,h,opt);if(r)return r.data;
+ const cs=Math.min(sw,sh,900),cx0=(sw-cs)/2,cy0=(sh-cs)/2;qc.width=cs;qc.height=cs;qx.drawImage(src,cx0,cy0,cs,cs,0,0,cs,cs);
+ r=jsQR(qx.getImageData(0,0,cs,cs).data,cs,cs,opt);return r?r.data:null}
 window.DUS.decodeQR=decodeQR;
-function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;
+function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;qrPass++;
  if(qrDet)qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});
  else{const v=decodeQR(vid);if(v)gotQR(v)}}
 $('qr').onclick=()=>{
  if(!stream){$('res').innerHTML='<div class="res">Önce kamerayı başlatın.</div>';return}
  if(!qrDet&&'BarcodeDetector' in window){try{qrDet=new BarcodeDetector({formats:['qr_code']})}catch(e){qrDet=null}}
  if(!qrDet&&!window.jsQR){$('res').innerHTML='<div class="res">QR okuyucu yüklenemedi. Sayfayı bir kez internete bağlıyken açın.</div>';return}
- if(frozen)unfreeze();qrOn=!qrOn;$('qr').textContent=qrOn?'QR aranıyor…':'QR oku';
+ if(frozen)unfreeze();qrOn=!qrOn;qrPass=0;$('qr').textContent=qrOn?'QR aranıyor…':'QR oku';
  if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.'};
 
 // ---------- olaylar ----------
@@ -476,7 +482,7 @@ let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').tex
 fillSel();drawTrait();
 
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.3 · 14.12.2026';
+const SURUM='1.4 · 14.12.2026';
 $('surum').textContent=SURUM;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
  navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır. Uygulama internetsiz de açılır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
