@@ -160,6 +160,7 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
   <p><label class="row"><input type="checkbox" id="dl"> Her çekilen fotoğrafı cihaza indir (genotip_tekerrür_özellik adıyla)</label></p>
   <div class="row"><button class="p" id="save">Kaydet</button><button class="r" id="wipe">Tüm skorları sil</button></div>
   <p class="mut">Sürüm <span id="surum"></span> · <span id="offl"></span></p>
+  <p class="mut" id="qrd"></p>
   <p><button id="upd">Güncellemeyi denetle</button></p>
   <h2 style="margin-top:20px">QR etiketi biçimi</h2>
   <p class="mut">Parsel etiketindeki QR kodu şu metni içermeli: <code>GENOTİP|TEKERRÜR</code>, örneğin <code>UHF CAP-1|2</code>. Yalnızca genotip adı da kabul edilir. QR okuma iPhone, iPad ve Android'de çalışır.</p>
@@ -321,7 +322,7 @@ function drawTrait(){
 function setScore(c,src,conf){const k=key();(S.data[k]=S.data[k]||{})[tr().id]={c,src,conf:conf||null};save();drawTrait()}
 
 // ---------- kamera, su terazisi ----------
-const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0,qrPause=0;
+const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0,qrPause=0,hintHold=0;
 let perm='';
 function askSensor(){ // iPhone/iPad: izin dokunmanın içinde, hiçbir await'ten önce istenmeli
  const ps=[];
@@ -352,6 +353,7 @@ async function startCam(){
   requestAnimationFrame(loop);
  }catch(e){$('cmsg').innerHTML='<div><p>Kamera açılamadı ('+esc(e.name||e)+').</p><p>Tablette bu dosyayı bir HTTPS adresinden açın ya da "Dosyadan fotoğraf" düğmesiyle cihazın kamerasını kullanın.</p></div>'}
 }
+function note(msg,ms){$('res').innerHTML='<div class="res">'+esc(msg)+'</div>';const h=$('hint');h.hidden=false;h.textContent=msg;hintHold=performance.now()+(ms||5000)}
 function tilt(){ // derece cinsinden hata ve kabarcık konumu
  if(!g)return null;const [ax,ay,az]=g,G=Math.hypot(ax,ay,az)||9.81;
  const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*Math.PI/180;
@@ -365,12 +367,13 @@ function loop(){
  const t=tr(),l=$('lvl');
  if(!frozen){
   const k=tilt();
-  if(t.v==='yakin'){l.classList.add('ok');$('deg').textContent='serbest';$('hint').textContent='Yakın çekim: açı şartı yok.';$('bub').style.transform='none'}
+  const hold=performance.now()<hintHold,H=hold?{set textContent(v){}}:$('hint');
+  if(t.v==='yakin'){l.classList.add('ok');$('deg').textContent='serbest';H.textContent='Yakın çekim: açı şartı yok.';$('bub').style.transform='none'}
   else if(k){const ok=k.e<=S.tol;l.classList.toggle('ok',ok);$('deg').textContent=k.e.toFixed(1)+'°';
    const R=37,cl=v=>Math.max(-1,Math.min(1,v));$('bub').style.transform=`translate(${cl(k.bx*3)*R}px,${cl(k.by*3)*R}px)`;
-   $('hint').textContent=ok?(($('auto').checked&&t.v!=='yakin')?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
+   H.textContent=ok?(($('auto').checked&&t.v!=='yakin')?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
    if(ok&&!qrOn&&performance.now()>qrPause){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
-  if(qrOn)$('hint').textContent=`QR aranıyor… (${qrPass} kare tarandı${qrDet?'':', jsQR'}). Kodu ekranın ortasına getirin.`;
+  if(qrOn&&!hold)$('hint').textContent=`QR aranıyor… (${qrPass} kare tarandı${qrDet?'':', jsQR'}). Kodu ekranın ortasına getirin.`;
   if(qrOn)scanQR();
  }
  requestAnimationFrame(loop);
@@ -414,8 +417,8 @@ const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.g
 function gotQR(v){qrOn=false;qrPause=performance.now()+4000;okSince=0;$('qr').textContent='QR oku';const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
  let yeni=false;if(gn&&!S.genos.includes(gn)){S.genos.push(gn);save();fillSel();yeni=true}if(gn)$('geno').value=gn;if(rp&&+rp>=1&&+rp<=S.nrep)$('rep').value=rp;unfreeze();
  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
- $('res').innerHTML=`<div class="res" style="border:2px solid var(--g)"><b>QR okundu:</b> ${esc(v)}<br>Genotip: <b>${esc($('geno').value)}</b> · Tekerrür: <b>${esc($('rep').value)}</b>${yeni?'<br><span class="mut">Bu genotip listede yoktu, eklendi.</span>':''}${rp&&!(+rp>=1&&+rp<=S.nrep)?'<br><span class="mut">Tekerrür '+esc(rp)+' geçersiz, değiştirilmedi.</span>':''}</div>`;
- $('hint').textContent='QR okundu. 4 saniye otomatik çekim yok.';}
+ const okMsg=`<div class="res" style="border:2px solid var(--g)"><b>QR okundu:</b> ${esc(v)}<br>Genotip: <b>${esc($('geno').value)}</b> · Tekerrür: <b>${esc($('rep').value)}</b>${yeni?'<br><span class="mut">Bu genotip listede yoktu, eklendi.</span>':''}${rp&&!(+rp>=1&&+rp<=S.nrep)?'<br><span class="mut">Tekerrür '+esc(rp)+' geçersiz, değiştirilmedi.</span>':''}</div>`;
+ note('QR okundu: '+v,4000);$('res').innerHTML=okMsg;}
 // Yerleşik okuyucu (Android Chrome) yoksa uygulamayla gelen jsQR kullanılır (iPhone, iPad, diğerleri)
 const qc=document.createElement('canvas'),qx=qc.getContext('2d',{willReadFrequently:true});
 let qrPass=0;
@@ -431,9 +434,9 @@ function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;qrPa
  if(qrDet)qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});
  else{const v=decodeQR(vid);if(v)gotQR(v)}}
 $('qr').onclick=()=>{
- if(!stream){$('res').innerHTML='<div class="res">Önce kamerayı başlatın.</div>';return}
+ if(!stream){note('Önce "Kamerayı ve su terazisini başlat" düğmesine dokunun.');$('cam').scrollIntoView({block:'center'});return}
  if(!qrDet&&'BarcodeDetector' in window){try{qrDet=new BarcodeDetector({formats:['qr_code']})}catch(e){qrDet=null}}
- if(!qrDet&&!window.jsQR){$('res').innerHTML='<div class="res">QR okuyucu yüklenemedi. Sayfayı bir kez internete bağlıyken açın.</div>';return}
+ if(!qrDet&&!window.jsQR){note('QR okuyucu dosyası (jsQR.js) yüklenemedi. GitHub deposunda jsQR.js olduğundan emin olun.',8000);return}
  if(frozen)unfreeze();qrOn=!qrOn;qrPass=0;$('qr').textContent=qrOn?'QR aranıyor…':'QR oku';
  if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.'};
 
@@ -482,8 +485,10 @@ let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').tex
 fillSel();drawTrait();
 
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.4 · 14.12.2026';
+const SURUM='1.5 · 14.12.2026';
 $('surum').textContent=SURUM;
+const qrDurum=()=>{$('qrd').textContent='BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ (jsQR.js eksik)')};
+addEventListener('load',qrDurum);
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
  navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır. Uygulama internetsiz de açılır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
  const hadCtl=!!navigator.serviceWorker.controller;
