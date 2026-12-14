@@ -311,13 +311,33 @@ function setScore(c,src,conf){const k=key();(S.data[k]=S.data[k]||{})[tr().id]={
 
 // ---------- kamera, su terazisi ----------
 const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0;
+let perm='';
+function askSensor(){ // iPhone/iPad: izin dokunmanın içinde, hiçbir await'ten önce istenmeli
+ const ps=[];
+ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)ps.push(DeviceMotionEvent.requestPermission().catch(e=>'hata: '+e.name));
+ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)ps.push(DeviceOrientationEvent.requestPermission().catch(e=>'hata: '+e.name));
+ listenSensor();
+ return Promise.all(ps).then(r=>{perm=r.join(', ');return perm});
+}
+let listening=false,gm=0;
+function listenSensor(){if(listening)return;listening=true;
+ window.addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null){g=[a.x,a.y,a.z];gm=performance.now()}});
+ window.addEventListener('deviceorientation',e=>{if(e.beta==null||performance.now()-gm<500)return;const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180;
+  g=[9.81*Math.cos(b)*Math.sin(c),9.81*Math.sin(b),9.81*Math.cos(b)*Math.cos(c)]});
+}
+function noSensor(){
+ const ios=typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission;
+ $('deg').innerHTML='sensör yok';
+ $('hint').innerHTML=(ios?`Hareket sensörü izni${perm?' ('+esc(perm)+')':''} alınamadı. <button id="sens" class="p" style="min-height:36px;margin-left:6px">Sensör izni ver</button>`:'Eğim sensörü okunamadı: elle çekin.');
+ const b=document.getElementById('sens');if(b)b.onclick=()=>askSensor().then(r=>{setTimeout(()=>{if(!g)noSensor()},1500)});
+}
 async function startCam(){
+ const pp=askSensor();
  try{
-  if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){try{await DeviceMotionEvent.requestPermission()}catch(e){}}
+  await pp;
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
   vid.srcObject=stream;await vid.play();$('cmsg').hidden=true;$('lvl').hidden=false;$('deg').hidden=false;$('hint').hidden=false;
-  window.addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null)g=[a.x,a.y,a.z]});
-  setTimeout(()=>{if(!g){$('deg').textContent='sensör yok';$('hint').textContent='Eğim sensörü okunamadı: elle çekin.'}},2500);
+  setTimeout(()=>{if(!g)noSensor()},2500);
   requestAnimationFrame(loop);
  }catch(e){$('cmsg').innerHTML='<div><p>Kamera açılamadı ('+esc(e.name||e)+').</p><p>Tablette bu dosyayı bir HTTPS adresinden açın ya da "Dosyadan fotoğraf" düğmesiyle cihazın kamerasını kullanın.</p></div>'}
 }
