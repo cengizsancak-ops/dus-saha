@@ -362,8 +362,13 @@ function tilt(){ // derece cinsinden hata ve kabarcık konumu
  const pitch=Math.asin(Math.min(1,Math.abs(az)/G))*180/Math.PI;let roll=Math.atan2(sx,Math.abs(sy))*180/Math.PI;
  return {e:Math.max(pitch,Math.abs(roll)),bx:roll/30,by:(az/G)}
 }
+let lastErr='';
 function loop(){
  if(!stream)return;
+ try{loopBody()}catch(e){const m=(e&&e.message)||String(e);if(m!==lastErr){lastErr=m;note('Hata: '+m,8000)}}
+ requestAnimationFrame(loop);
+}
+function loopBody(){
  const t=tr(),l=$('lvl');
  if(!frozen){
   const k=tilt();
@@ -376,7 +381,6 @@ function loop(){
   if(qrOn&&!hold)$('hint').textContent=`QR aranıyor… (${qrPass} kare tarandı${qrDet?'':', jsQR'}). Kodu ekranın ortasına getirin.`;
   if(qrOn)scanQR();
  }
- requestAnimationFrame(loop);
 }
 function drawGuide(){
  const r=$('cam').getBoundingClientRect();ov.width=r.width;ov.height=r.height;const c=ov.getContext('2d');c.clearRect(0,0,ov.width,ov.height);
@@ -430,9 +434,11 @@ function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||sr
  const cs=Math.min(sw,sh,900),cx0=(sw-cs)/2,cy0=(sh-cs)/2;qc.width=cs;qc.height=cs;qx.drawImage(src,cx0,cy0,cs,cs,0,0,cs,cs);
  r=jsQR(qx.getImageData(0,0,cs,cs).data,cs,cs,opt);return r?r.data:null}
 window.DUS.decodeQR=decodeQR;
+let qrErr=0;
 function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;qrPass++;
- if(qrDet)qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});
- else{const v=decodeQR(vid);if(v)gotQR(v)}}
+ if(qrDet){qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});return}
+ let v=null;try{v=decodeQR(vid)}catch(e){qrErr++;if(qrErr===1||qrErr%20===0)note('QR çözücü hatası ('+qrErr+'): '+((e&&e.message)||e),3000)}
+ if(v)gotQR(v)}
 $('qr').onclick=()=>{
  if(!stream){note('Önce "Kamerayı ve su terazisini başlat" düğmesine dokunun.');$('cam').scrollIntoView({block:'center'});return}
  if(!qrDet&&'BarcodeDetector' in window){try{qrDet=new BarcodeDetector({formats:['qr_code']})}catch(e){qrDet=null}}
@@ -485,7 +491,7 @@ let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').tex
 fillSel();drawTrait();
 
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.5 · 14.12.2026';
+const SURUM='1.6 · 14.12.2026';
 $('surum').textContent=SURUM;
 const qrDurum=()=>{$('qrd').textContent='BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ (jsQR.js eksik)')};
 addEventListener('load',qrDurum);
