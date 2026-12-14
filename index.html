@@ -144,10 +144,11 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
   <label>Görünüm <select id="tv"><option value="r">Tekerrür bazında</option><option value="g">Genotip özeti (tekerrür modu)</option></select></label>
   <button class="p" id="csv">CSV indir</button>
   <button id="csvdef">Özellik tanımları CSV</button>
+  <button id="csvsh">Şekil ölçümleri CSV</button>
   <button id="json">Yedek (JSON)</button>
   <label><button type="button" id="impb">Yedeği yükle</button><input type="file" id="imp" accept=".json" hidden></label>
  </div>
- <p class="mut">Yeşil kalın değer = fotoğraftan otomatik önerilip kaydedilen skor. Genotip özetinde kırmızı hücre = tekerrürler arasında farklı skor (homojenlik için kontrol edin). Hücreye dokunarak skoru değiştirebilirsiniz.</p>
+ <p class="mut">Yeşil kalın değer = fotoğraftan otomatik önerilip kaydedilen skor. Genotip özetinde kırmızı hücre = tekerrürler arasında farklı skor (homojenlik için kontrol edin). Hücreye dokunarak skoru değiştirebilirsiniz. <span id="shn"></span></p>
  <div class="tabwrap" id="tw"></div>
  <dialog id="dlg"><div id="dlgb"></div><div class="row" style="margin-top:10px"><button id="dlgx">Kapat</button></div></dialog>
 </section>
@@ -306,14 +307,18 @@ function analyze(src,kind){ // src: canvas/img/video
  // maske önizlemesi
  const md=cx.createImageData(W,H);for(let i=0;i<W*H;i++){const on=lab[i]===best;md.data[4*i]=on?d[4*i]:d[4*i]*.25;md.data[4*i+1]=on?d[4*i+1]:d[4*i+1]*.25;md.data[4*i+2]=on?d[4*i+2]:d[4*i+2]*.25;md.data[4*i+3]=255}
  cx.putImageData(md,0,0);
- return {profile:p,aspect,scores,best:scores[0],mask:cv.toDataURL('image/jpeg',.7)};
+ const at=f=>{const x=f*N-.5,k=Math.max(0,Math.min(N-2,Math.floor(x))),u=Math.max(0,Math.min(1,x-k));return p[k]*(1-u)+p[k+1]*u};
+ let im=0;for(let i=1;i<N;i++)if(p[i]>p[im])im=i;
+ const feat={BoyEn:aspect,MaxGenKonum:(im+.5)/N,G10:at(.1),G25:at(.25),G50:at(.5),G75:at(.75),G90:at(.9),Doluluk:p.reduce((a,b)=>a+b,0)/N};
+ return {profile:p,aspect,feat,scores,best:scores[0],mask:cv.toDataURL('image/jpeg',.7)};
 }
 window.DUS={analyze,REF,TRAITS};
 
 // ---------- durum ----------
 const K='dus-saha-v1';
-let S={trial:'Biber DUS',genos:DEMO_G.slice(),nrep:3,tol:3,dl:true,data:{},thumbs:{}};
+let S={trial:'Biber DUS',genos:DEMO_G.slice(),nrep:3,tol:3,dl:true,data:{},thumbs:{},shapes:[]};
 try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)S=Object.assign(S,s)}catch(e){}
+if(!Array.isArray(S.shapes))S.shapes=[];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){try{S.thumbs={};localStorage.setItem(K,JSON.stringify(S))}catch(e2){}}};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -334,10 +339,17 @@ function drawTrait(){
   $('refbox').innerHTML='<div class="mut" style="margin-top:10px">Referans çizimler</div><div class="refs">'+t.opts.map(op=>{const r=REF[t.auto][op.c];return `<div class="ref ${hit===op.c?'hit':''}">${shapeSVG(r.p,r.a,t.auto,'#1f6b34')}${op.c} · ${esc(op.l)}</div>`}).join('')+'</div>';
  }else $('refbox').innerHTML='';
  if(!(lastRes&&lastRes.t===t.id))$('res').innerHTML=rec?`<div class="res">Kayıtlı skor: <b>${rec.c}</b> ${rec.src==='oto'?'(fotoğraftan, güven %'+Math.round(rec.conf*100)+')':'(elle)'}</div>`:'';
- const r=S.data[key()]||{},n=TRAITS.filter(x=>r[x.id]).length;$('prog').textContent=`${$('geno').value} / T${$('rep').value}: ${n} / ${TRAITS.length} özellik skorlandı`;
+ const r=S.data[key()]||{},n=TRAITS.filter(x=>r[x.id]).length;$('prog').textContent=`${$('geno').value} / T${$('rep').value}: ${n} / ${TRAITS.length} özellik skorlandı`+(tr().auto?` · bu parselde ${nShapes($('geno').value,+$('rep').value,tr().id)} ${tr().auto==='leaf'?'yaprak':'meyve'} ölçüldü (aynı özellik için yeni fotoğraf çekerek artırın)`:'');
  drawGuide();
 }
-function setScore(c,src,conf){const k=key();(S.data[k]=S.data[k]||{})[tr().id]={c,src,conf:conf||null};save();drawTrait()}
+const FEATS=['BoyEn','MaxGenKonum','G10','G25','G50','G75','G90','Doluluk'];
+function shapeRec(c){if(!(lastRes&&lastRes.t===tr().id&&lastRes.feat))return;
+ if(lastRes.rec){lastRes.rec.Kod=c;return}
+ const d=new Date(),pd=n=>String(n).padStart(2,'0');
+ const r={g:$('geno').value,r:+$('rep').value,t:tr().id,zaman:`${d.getFullYear()}-${pd(d.getMonth()+1)}-${pd(d.getDate())} ${pd(d.getHours())}:${pd(d.getMinutes())}`,Oneri:lastRes.best.c,Guven:+lastRes.best.pr.toFixed(3),Kod:c};
+ FEATS.forEach(f=>r[f]=+lastRes.feat[f].toFixed(4));S.shapes.push(r);lastRes.rec=r}
+function nShapes(g,rp,t){return S.shapes.filter(x=>x.g===g&&x.r===rp&&x.t===t).length}
+function setScore(c,src,conf){const k=key();(S.data[k]=S.data[k]||{})[tr().id]={c,src,conf:conf||null};shapeRec(c);save();drawTrait()}
 
 // ---------- kamera, su terazisi ----------
 const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0,qrPause=0,hintHold=0;
@@ -482,7 +494,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.query
 // ---------- çizelge ----------
 function mode(arr){const c={};arr.forEach(v=>c[v]=(c[v]||0)+1);let b=null,n=0;for(const k in c)if(c[k]>n){n=c[k];b=+k}return {v:b,dif:Object.keys(c).length>1}}
 function rows(){const out=[];S.genos.forEach(gn=>{for(let r=1;r<=S.nrep;r++)out.push({g:gn,r,d:S.data[gn+'|'+r]||{}})});return out}
-function drawTable(){
+function drawTable(){$('shn').textContent='Kayıtlı şekil ölçümü: '+S.shapes.length+' (yaprak '+S.shapes.filter(x=>x.t==='LS').length+', meyve '+S.shapes.filter(x=>x.t==='FrS').length+').';
  const gv=$('tv').value==='g';let h='<table><thead><tr><th>Genotip</th>'+(gv?'':'<th>T</th>')+TRAITS.map(t=>`<th title="${esc(t.n)}">${t.id}</th>`).join('')+'</tr></thead><tbody>';
  if(gv)S.genos.forEach(gn=>{h+=`<tr><td>${esc(gn)}</td>`+TRAITS.map(t=>{const v=[];for(let r=1;r<=S.nrep;r++){const x=(S.data[gn+'|'+r]||{})[t.id];if(x)v.push(x.c)}if(!v.length)return '<td></td>';const m=mode(v);return `<td class="${m.dif?'d':''}" title="${v.join(', ')}">${m.v}</td>`}).join('')+'</tr>'});
  else rows().forEach(R=>{h+=`<tr><td>${esc(R.g)}</td><td>${R.r}</td>`+TRAITS.map(t=>{const x=R.d[t.id];return `<td class="c ${x&&x.src==='oto'?'a':''}" data-k="${esc(R.g+'|'+R.r)}" data-t="${t.id}">${x?x.c:''}</td>`}).join('')+'</tr>'});
@@ -501,6 +513,9 @@ $('csv').onclick=()=>{const gv=$('tv').value==='g';let L=[];
  if(gv){L.push(['Genotip',...TRAITS.map(t=>t.id)].join(','));S.genos.forEach(gn=>L.push([q(gn),...TRAITS.map(t=>{const v=[];for(let r=1;r<=S.nrep;r++){const x=(S.data[gn+'|'+r]||{})[t.id];if(x)v.push(x.c)}return v.length?mode(v).v:''})].join(',')))}
  else{L.push(['Genotip','Tekerrur',...TRAITS.map(t=>t.id)].join(','));rows().forEach(R=>L.push([q(R.g),R.r,...TRAITS.map(t=>R.d[t.id]?R.d[t.id].c:'')].join(',')))}
  dl(fn()+(gv?'_genotip_ozeti':'_tekerrur')+'.csv',L.join('\r\n'),'text/csv')};
+$('csvsh').onclick=()=>{const L=['Genotip,Tekerrur,Ozellik,Olcum_no,Zaman,'+FEATS.join(',')+',Oneri,Guven,Kod'],cnt={};
+ S.shapes.filter(x=>S.genos.includes(x.g)).forEach(x=>{const k=x.g+'|'+x.r+'|'+x.t;cnt[k]=(cnt[k]||0)+1;L.push([q(x.g),x.r,x.t,cnt[k],x.zaman,...FEATS.map(f=>x[f]),x.Oneri,x.Guven,x.Kod].join(','))});
+ dl(fn()+'_sekil_olcumleri.csv',L.join('\r\n'),'text/csv')};
 $('csvdef').onclick=()=>{const L=['Kisaltma,Ozellik,Cekim,Kod,Anlam'];TRAITS.forEach(t=>t.opts.forEach(op=>L.push([t.id,q(t.n),t.v,op.c,q(op.l)].join(','))));dl('DUS_biber_ozellik_tanimlari.csv',L.join('\r\n'),'text/csv')};
 $('json').onclick=()=>dl(fn()+'_yedek.json',JSON.stringify(S),'application/json');
 $('impb').onclick=()=>$('imp').click();
@@ -509,7 +524,7 @@ $('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{t
 // ---------- ayarlar ----------
 function drawSet(){$('trial').value=S.trial;$('glist').value=S.genos.join('\n');$('nrep').value=S.nrep;$('tol').value=S.tol;$('dl').checked=S.dl}
 $('save').onclick=()=>{S.trial=$('trial').value.trim()||'DUS';S.genos=$('glist').value.split('\n').map(s=>s.trim()).filter(Boolean);S.nrep=Math.max(1,Math.min(10,+$('nrep').value||3));S.tol=Math.max(1,+$('tol').value||3);S.dl=$('dl').checked;save();fillSel();drawTrait();$('save').textContent='Kaydedildi';setTimeout(()=>$('save').textContent='Kaydet',1500)};
-let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='Emin misiniz? Tekrar dokunun';setTimeout(()=>{wipeArm=false;$('wipe').textContent='Tüm skorları sil'},4000);return}S.data={};S.thumbs={};save();wipeArm=false;$('wipe').textContent='Silindi'};
+let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='Emin misiniz? Tekrar dokunun';setTimeout(()=>{wipeArm=false;$('wipe').textContent='Tüm skorları sil'},4000);return}S.data={};S.thumbs={};S.shapes=[];save();wipeArm=false;$('wipe').textContent='Silindi'};
 
 fillSel();drawTrait();
 
@@ -525,7 +540,7 @@ $('etkp').onclick=()=>{if(!$('etk').children.length)$('etkb').click();try{window
 window.DUS.qrSVG=qrSVG;
 
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.7 · 14.12.2026';
+const SURUM='1.8 · 15.12.2026';
 $('surum').textContent=SURUM;
 const qrDurum=()=>{$('qrd').textContent='BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ (jsQR.js eksik)')};
 addEventListener('load',qrDurum);
