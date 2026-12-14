@@ -1,12 +1,15 @@
-// DUS Saha çevrimdışı önbelleği.
-// Önce önbellekten açar (internetsiz de çalışır), arka planda yeni sürümü indirir;
-// yeni sürüm bir sonraki açılışta görünür.
-const CACHE = 'dus-saha-v1.2';
+// DUS Saha çevrimdışı önbelleği (sürüm 1.3)
+// Sayfa: internet varsa her açılışta sunucudan en yenisi alınır, yoksa kayıtlı kopya açılır.
+// Diğer dosyalar (QR okuyucu, simgeler): kayıtlı kopya, arka planda yenilenir.
+const CACHE = 'dus-saha-v1.3';
 const FILES = ['./', './index.html', './jsQR.js', './manifest.webmanifest',
                './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache:'reload' = tarayıcının eski kopyasını değil, sunucudakini al
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -15,15 +18,28 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
+function fromNet(req, c) {
+  return fetch(req, { cache: 'no-cache' }).then(r => {
+    if (r && r.ok) c.put(req, r.clone());
+    return r;
+  });
+}
+
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then(r => {
-      if (r && r.ok) c.put(e.request, r.clone());
-      return r;
-    }).catch(() => null);
+    if (req.mode === 'navigate') {
+      // ağ önce, 4 saniyede yanıt yoksa kayıtlı kopya
+      const net = fromNet(req, c).catch(() => null);
+      const timeout = new Promise(r => setTimeout(() => r(null), 4000));
+      const r = await Promise.race([net, timeout]);
+      if (r && r.ok) return r;
+      return (await c.match(req, { ignoreSearch: true })) || (await c.match('./index.html')) || (await net) || Response.error();
+    }
+    const hit = await c.match(req, { ignoreSearch: true });
+    const net = fromNet(req, c).catch(() => null);
     if (hit) { e.waitUntil(net); return hit; }
-    return (await net) || (await c.match('./index.html')) || Response.error();
+    return (await net) || Response.error();
   }));
 });

@@ -160,6 +160,7 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
   <p><label class="row"><input type="checkbox" id="dl"> Her çekilen fotoğrafı cihaza indir (genotip_tekerrür_özellik adıyla)</label></p>
   <div class="row"><button class="p" id="save">Kaydet</button><button class="r" id="wipe">Tüm skorları sil</button></div>
   <p class="mut">Sürüm <span id="surum"></span> · <span id="offl"></span></p>
+  <p><button id="upd">Güncellemeyi denetle</button></p>
   <h2 style="margin-top:20px">QR etiketi biçimi</h2>
   <p class="mut">Parsel etiketindeki QR kodu şu metni içermeli: <code>GENOTİP|TEKERRÜR</code>, örneğin <code>UHF CAP-1|2</code>. Yalnızca genotip adı da kabul edilir. QR okuma iPhone, iPad ve Android'de çalışır.</p>
   <h2 style="margin-top:20px">Çekim kuralları</h2>
@@ -475,13 +476,19 @@ let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').tex
 fillSel();drawTrait();
 
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.2 · 14.12.2026';
+const SURUM='1.3 · 14.12.2026';
 $('surum').textContent=SURUM;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
  navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır. Uygulama internetsiz de açılır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
  const hadCtl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)$('offl').textContent='Yeni sürüm yüklendi. Uygulamayı bir kez kapatıp açın.'});
 }else $('offl').textContent='Çevrimdışı çalışma yalnızca HTTPS adresinde (GitHub Pages) etkin.';
+$('upd').onclick=async()=>{
+ if(!navigator.onLine){$('offl').textContent='İnternet yok, güncelleme denetlenemedi.';return}
+ $('upd').textContent='Denetleniyor…';
+ try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}
+ // sayfayı sunucudan yeniden yükle; yeni sürüm varsa onunla açılır
+ setTimeout(()=>location.reload(),1200)};
 }
 </script>
 </body>
