@@ -1,7 +1,7 @@
 // DUS Saha çevrimdışı önbelleği.
 // Önce önbellekten açar (internetsiz de çalışır), arka planda yeni sürümü indirir;
 // yeni sürüm bir sonraki açılışta görünür.
-const CACHE = 'dus-saha-v1.1';
+const CACHE = 'dus-saha-v1.2';
 const FILES = ['./', './index.html', './jsQR.js', './manifest.webmanifest',
                './icon-180.png', './icon-192.png', './icon-512.png'];
 

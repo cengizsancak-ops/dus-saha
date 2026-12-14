@@ -320,7 +320,7 @@ function drawTrait(){
 function setScore(c,src,conf){const k=key();(S.data[k]=S.data[k]||{})[tr().id]={c,src,conf:conf||null};save();drawTrait()}
 
 // ---------- kamera, su terazisi ----------
-const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0;
+const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0,qrPause=0;
 let perm='';
 function askSensor(){ // iPhone/iPad: izin dokunmanın içinde, hiçbir await'ten önce istenmeli
  const ps=[];
@@ -368,7 +368,7 @@ function loop(){
   else if(k){const ok=k.e<=S.tol;l.classList.toggle('ok',ok);$('deg').textContent=k.e.toFixed(1)+'°';
    const R=37,cl=v=>Math.max(-1,Math.min(1,v));$('bub').style.transform=`translate(${cl(k.bx*3)*R}px,${cl(k.by*3)*R}px)`;
    $('hint').textContent=ok?(($('auto').checked&&t.v!=='yakin')?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
-   if(ok&&!qrOn){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
+   if(ok&&!qrOn&&performance.now()>qrPause){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
   if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.';
   if(qrOn)scanQR();
  }
@@ -409,8 +409,11 @@ function unfreeze(){frozen=false;lastRes=null;$('still').hidden=true;$('retake')
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};
 
 // ---------- QR ----------
-function gotQR(v){qrOn=false;$('qr').textContent='QR oku';const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
- if(gn&&!S.genos.includes(gn)){S.genos.push(gn);save();fillSel()}if(gn)$('geno').value=gn;if(rp&&+rp>=1&&+rp<=S.nrep)$('rep').value=rp;unfreeze();}
+function gotQR(v){qrOn=false;qrPause=performance.now()+4000;okSince=0;$('qr').textContent='QR oku';const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
+ let yeni=false;if(gn&&!S.genos.includes(gn)){S.genos.push(gn);save();fillSel();yeni=true}if(gn)$('geno').value=gn;if(rp&&+rp>=1&&+rp<=S.nrep)$('rep').value=rp;unfreeze();
+ try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+ $('res').innerHTML=`<div class="res" style="border:2px solid var(--g)"><b>QR okundu:</b> ${esc(v)}<br>Genotip: <b>${esc($('geno').value)}</b> · Tekerrür: <b>${esc($('rep').value)}</b>${yeni?'<br><span class="mut">Bu genotip listede yoktu, eklendi.</span>':''}${rp&&!(+rp>=1&&+rp<=S.nrep)?'<br><span class="mut">Tekerrür '+esc(rp)+' geçersiz, değiştirilmedi.</span>':''}</div>`;
+ $('hint').textContent='QR okundu. 4 saniye otomatik çekim yok.';}
 // Yerleşik okuyucu (Android Chrome) yoksa uygulamayla gelen jsQR kullanılır (iPhone, iPad, diğerleri)
 const qc=document.createElement('canvas'),qx=qc.getContext('2d',{willReadFrequently:true});
 function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!window.jsQR)return null;
@@ -472,7 +475,7 @@ let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').tex
 fillSel();drawTrait();
 
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.1 · 14.12.2026';
+const SURUM='1.2 · 14.12.2026';
 $('surum').textContent=SURUM;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
  navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır. Uygulama internetsiz de açılır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
