@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DUS Saha - Biber</title>
+<meta name="claude:search" content="Tablet ve telefon için FYD (DUS) arazi uygulaması: Sancak'ın Excel deneme planını yükler, parsel ve bitki düzeyinde UPOV TG/76 biber özelliklerini kaydeder, su terazili kamerayla fotoğraftan yaprak ve meyve ölçer, aynı Excel biçiminde geri verir.">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +15,7 @@
 <meta name="theme-color" content="#1f6b34">
 <script src="jsQR.js" defer></script>
 <script src="qrcode.js" defer></script>
-<meta name="claude:search" content="Tablet için arazi uygulaması: su terazili kamera ön izlemesiyle bitki organlarını doğru açıdan fotoğraflar, yaprak ve meyve şeklini referans çizimlerle karşılaştırıp DUS skorunu önerir ve çizelgeye işler. Çizelge CSV olarak dışa aktarılır.">
+<script src="xlsx.full.min.js" defer></script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f7f4,#101410);--card:light-dark(#fff,#1a211a);--ink:light-dark(#14201a,#e8efe8);--mut:light-dark(#5b6b60,#9aab9e);--g:#1f6b34;--gl:light-dark(#e3efe5,#1e3324);--r:#d7261e;--line:light-dark(#d6ddd6,#2d3a2f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -27,10 +28,9 @@ button.r{background:var(--r);color:#fff;border-color:var(--r)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--r);outline-offset:2px}
 select,input[type=number],input[type=text],textarea{min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 8px}
-.scroll{overflow-x:auto}
-[hidden]{display:none!important}
 .mut{color:var(--mut);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -38,26 +38,26 @@ h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 8px}
 <style>
 header{background:var(--g);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
 @media(max-width:820px){header{position:static}}
-header nav{display:flex;gap:6px;margin-left:auto}
+header nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
 header nav button{background:transparent;color:#fff;border-color:#ffffff55}
 header nav button[aria-selected=true]{background:#fff;color:var(--g)}
 main{max-width:1240px;margin:0 auto;padding:12px 16px 40px}
-section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 </style>
 <header>
-  <h1>DUS Saha · Biber</h1>
-  <nav role="tablist">
-    <button data-tab="cek" aria-selected="true">Çekim</button>
-    <button data-tab="tab" aria-selected="false">Çizelge</button>
-    <button data-tab="ayr" aria-selected="false">Ayarlar</button>
-  </nav>
+ <h1>DUS Saha · Biber</h1>
+ <nav role="tablist">
+  <button data-tab="cek" aria-selected="true">Çekim</button>
+  <button data-tab="tab" aria-selected="false">Çizelge</button>
+  <button data-tab="plan" aria-selected="false">Plan</button>
+  <button data-tab="ayr" aria-selected="false">Ayarlar</button>
+ </nav>
 </header>
 <main>
 
 <style>
 .cek{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}
 @media(max-width:820px){.cek{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
 .cam video,.cam canvas,.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cam .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px}
@@ -68,27 +68,28 @@ section[hidden]{display:none}
 .deg{position:absolute;right:12px;top:114px;color:#fff;background:#0009;padding:2px 8px;border-radius:8px;font-size:14px;width:96px;text-align:center}
 .hint{position:absolute;left:12px;bottom:12px;right:120px;color:#fff;background:#000a;padding:6px 10px;border-radius:8px;font-size:14px}
 .shut{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.shut .big{min-width:120px;font-weight:600}
+.shut .big{min-width:110px;font-weight:600}
 .codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.codes button{min-width:44px}
+.codes button{min-width:44px;text-align:left}
 .codes button.on{background:var(--g);color:#fff;border-color:var(--g)}
 .codes button.sug{outline:3px solid var(--r)}
-.refs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.ref{border:2px solid var(--line);border-radius:10px;padding:4px;text-align:center;font-size:13px;width:84px;background:var(--card)}
+.refs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ref{border:2px solid var(--line);border-radius:10px;padding:4px;text-align:center;font-size:12px;width:78px;background:var(--card)}
 .ref.hit{border-color:var(--r);background:var(--gl)}
-.ref svg{width:100%;height:84px;display:block}
+.ref svg{width:100%;height:70px;display:block}
 .res{margin-top:10px;padding:10px;border-radius:10px;background:var(--gl)}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar span{display:block;height:100%;background:var(--g)}
-.prob{display:grid;grid-template-columns:8em minmax(0,1fr) 3.5em;gap:6px;align-items:center;font-size:14px}
-.prog{font-size:14px;margin-top:6px}
+.prob{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:6px;align-items:center;font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}
+.tag{display:inline-block;font-size:12px;padding:1px 6px;border-radius:6px;background:var(--gl);margin-left:4px}
 </style>
 <section id="cek">
  <div class="cek">
   <div>
    <div class="card">
     <div class="row">
-     <label>Genotip <select id="geno"></select></label>
-     <label>Tekerrür <select id="rep"></select></label>
+     <label style="flex:1 1 220px">Parsel <select id="parsel" style="width:100%"></select></label>
+     <label>Bitki <select id="bitki"></select></label>
      <button id="qr" class="qrb">QR oku</button>
     </div>
     <div class="row" style="margin-top:8px">
@@ -96,21 +97,22 @@ section[hidden]{display:none}
      <button id="prev" aria-label="Önceki özellik">◀</button>
      <button id="next" aria-label="Sonraki özellik">▶</button>
     </div>
+    <label class="row mut" style="margin-top:6px"><input type="checkbox" id="onlyFoto"> Yalnız fotoğrafla önerilen özellikleri listele (C10–C12, C30–C33)</label>
     <div class="mut" id="view" style="margin-top:6px"></div>
    </div>
    <div class="cam" id="cam" style="margin-top:12px">
     <video id="vid" playsinline muted></video>
     <canvas id="ov"></canvas>
     <img id="still" alt="" hidden>
-    <div class="msg" id="cmsg"><div><p>Kamera kapalı.</p><button class="p" id="start">Kamerayı ve su terazisini başlat</button><p class="mut" style="color:#ccc">Kamera ve eğim sensörü yalnızca HTTPS adresinde ya da bilgisayarda dosyadan açıldığında çalışır.</p></div></div>
+    <div class="msg" id="cmsg"><div><p>Kamera kapalı.</p><button class="p" id="start">Kamerayı ve su terazisini başlat</button><p class="mut" style="color:#ccc">Ölçek için karede bir madeni para bulunsun (Ayarlar'da çapı).</p></div></div>
     <div class="lvl" id="lvl" hidden><b></b><i id="bub"></i></div>
     <div class="deg" id="deg" hidden></div>
     <div class="hint" id="hint" hidden></div>
    </div>
    <div class="shut">
     <button class="p big" id="snap">Çek</button>
-    <label class="row"><input type="checkbox" id="auto" checked> Açı tutunca otomatik çek</label>
     <button id="qr2" class="qrb">QR oku</button>
+    <label class="row"><input type="checkbox" id="auto" checked> Açı tutunca otomatik çek</label>
     <label><button id="filebtn" type="button">Dosyadan fotoğraf</button><input type="file" id="file" accept="image/*" hidden></label>
     <button id="retake" hidden>Ön izlemeye dön</button>
    </div>
@@ -118,12 +120,20 @@ section[hidden]{display:none}
   <div>
    <div class="card">
     <h2 id="tname">Özellik</h2>
-    <div class="mut">Skoru elle seçin ya da fotoğraftan gelen öneriyi onaylayın.</div>
-    <div class="codes" id="codes"></div>
+    <div class="mut" id="tinfo"></div>
+    <div id="entry"></div>
     <div id="refbox"></div>
     <div id="res"></div>
-    <div class="prog" id="prog"></div>
+    <div class="mut" id="prog" style="margin-top:8px"></div>
    </div>
+   <details class="card" style="margin-top:12px" id="tdbox">
+    <summary><b>Tip dışı bitki (bu parsel)</b></summary>
+    <div class="row" style="margin-top:8px">
+     <label>İncelenen bitki <input type="number" id="tdInc" min="0" style="width:90px"></label>
+     <label>Tip dışı <input type="number" id="tdTip" min="0" style="width:80px"></label>
+    </div>
+    <label style="display:block;margin-top:8px">İlgili özellik(ler) <input type="text" id="tdOz" placeholder="ör. C33; C41" style="width:100%"></label>
+   </details>
   </div>
  </div>
 </section>
@@ -133,428 +143,433 @@ table{border-collapse:collapse;font-size:14px;background:var(--card)}
 th,td{border:1px solid var(--line);padding:4px 6px;text-align:center;white-space:nowrap}
 th{background:var(--gl);position:sticky;top:0}
 td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
-td.a{color:var(--g);font-weight:700}
-td.d{background:#d7261e22;color:var(--r);font-weight:700}
-td.c{cursor:pointer}
+td.c{cursor:pointer}td.a{color:var(--g);font-weight:700}
 .tabwrap{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:420px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:460px}
 </style>
 <section id="tab" hidden>
  <div class="row" style="margin-bottom:10px">
-  <label>Görünüm <select id="tv"><option value="r">Tekerrür bazında</option><option value="g">Genotip özeti (tekerrür modu)</option></select></label>
-  <button class="p" id="csv">CSV indir</button>
-  <button id="csvdef">Özellik tanımları CSV</button>
-  <button id="csvsh">Şekil ölçümleri CSV</button>
+  <label>Görünüm <select id="tv"><option value="p">Parsel notları</option><option value="b">Bitki ölçümleri</option><option value="t">Tip dışı</option><option value="s">Şekil ölçümleri</option></select></label>
+  <button class="p" id="xls">Excel indir (Sancak FYD biçimi)</button>
   <button id="json">Yedek (JSON)</button>
   <label><button type="button" id="impb">Yedeği yükle</button><input type="file" id="imp" accept=".json" hidden></label>
  </div>
- <p class="mut">Yeşil kalın değer = fotoğraftan otomatik önerilip kaydedilen skor. Genotip özetinde kırmızı hücre = tekerrürler arasında farklı skor (homojenlik için kontrol edin). Hücreye dokunarak skoru değiştirebilirsiniz. <span id="shn"></span></p>
+ <p class="mut" id="tsum"></p>
  <div class="tabwrap" id="tw"></div>
  <dialog id="dlg"><div id="dlgb"></div><div class="row" style="margin-top:10px"><button id="dlgx">Kapat</button></div></dialog>
 </section>
 
+<style>
+.etk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.etk div{border:1px dashed #888;border-radius:8px;padding:8px;text-align:center;background:#fff;color:#000;break-inside:avoid}
+.etk svg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto}
+.etk b{display:block;font-size:15px;line-height:1.2;margin-top:4px}
+@media print{header,#cek,#tab,#ayr,.noprint{display:none!important}#plan{display:block!important}main{padding:0;max-width:none}#etkcard{border:0;padding:0}.etk{grid-template-columns:repeat(4,1fr);gap:4mm}.etk div{padding:3mm}.etk svg{max-width:40mm}}
+</style>
+<section id="plan" hidden>
+ <div class="card noprint" style="max-width:820px">
+  <h2>Sancak planını yükle</h2>
+  <p class="mut">Sancak'ın FYD deneme planından ürettiği ya da <b>Biber_DUS_Sancak_veri_sablonu.xlsx</b> biçimindeki Excel dosyasını seçin. Çeşitler, parseller, bitki sayısı ve (varsa) özellik listesi ile önceden girilmiş değerler yüklenir. Mevcut plan ve kayıtların yerini alır.</p>
+  <div class="row"><label><button class="p" type="button" id="xlsInB">Excel plan seç</button><input type="file" id="xlsIn" accept=".xlsx,.xls" hidden></label></div>
+  <div id="planInfo" class="res" hidden></div>
+ </div>
+ <div class="card noprint" style="max-width:820px;margin-top:14px">
+  <h2>Ya da planı burada oluştur</h2>
+  <p class="mut">Her satıra bir çeşit kodu; aday ise sonuna <code>*</code> ekleyin (ör. <code>A01*</code>). Parsel numarası: tekerrür×100 + sıra (99'dan çok çeşitte ×1000).</p>
+  <textarea id="pCes" rows="6" style="width:100%" placeholder="A01*&#10;A02*&#10;R01&#10;R02"></textarea>
+  <div class="row" style="margin-top:8px">
+   <label>Yıl <input type="number" id="pYil" style="width:100px"></label>
+   <label>Lokasyon <input type="text" id="pLok" style="width:150px"></label>
+   <label>Tekerrür <input type="number" id="pTek" min="1" max="10" value="3" style="width:80px"></label>
+   <label>Parselde bitki <input type="number" id="pNb" min="1" max="200" value="10" style="width:90px"></label>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="p" id="pMake">Planı oluştur</button></div>
+ </div>
+ <div class="card" id="etkcard" style="max-width:820px;margin-top:14px">
+  <h2 class="noprint">Parsel QR etiketleri</h2>
+  <p class="mut noprint">Etiket metni <code>ParselNo|ÇeşitKodu|Tekerrür</code>. Yazdırınca A4'e 4 sütun.</p>
+  <div class="row noprint"><button class="p" id="etkb">Etiketleri oluştur</button><button id="etkp">Yazdır</button></div>
+  <div class="etk" id="etk"></div>
+ </div>
+</section>
+
 <section id="ayr" hidden>
- <div class="card noprint" style="max-width:760px">
-  <h2>Deneme</h2>
-  <label>Deneme adı <input type="text" id="trial" style="width:100%"></label>
-  <p><label>Genotipler (her satıra bir tane)<br><textarea id="glist" rows="10" style="width:100%"></textarea></label></p>
-  <p class="mut">Başlangıç listesi örnektir: Arti ve ark. (2022) makalesindeki 27 genotip.</p>
-  <div class="row"><label>Tekerrür sayısı <input type="number" id="nrep" min="1" max="10" style="width:90px"></label>
-  <label>Açı toleransı (°) <input type="number" id="tol" min="1" max="10" step="0.5" style="width:90px"></label></div>
-  <p><label class="row"><input type="checkbox" id="dl"> Her çekilen fotoğrafı cihaza indir (genotip_tekerrür_özellik adıyla)</label></p>
-  <div class="row"><button class="p" id="save">Kaydet</button><button class="r" id="wipe">Tüm skorları sil</button></div>
-  <p class="mut">Sürüm <span id="surum"></span> · <span id="offl"></span></p>
+ <div class="card" style="max-width:760px">
+  <h2>Ayarlar</h2>
+  <div class="row">
+   <label>Açı toleransı (°) <input type="number" id="tol" min="1" max="10" step="0.5" style="width:90px"></label>
+   <label>Madeni para çapı (mm) <input type="number" id="coin" min="5" max="60" step="0.01" style="width:110px"></label>
+  </div>
+  <p class="mut">1 TL = 26,15 mm · 50 kuruş = 23,85 mm · 25 kuruş = 20,50 mm. Para organa değmeyecek biçimde, aynı zemine konmalı (TGP/8 Bölüm 11.3.2).</p>
+  <div class="row">
+   <label>C12 eşikleri (uzunluk/genişlik): düşük &lt; <input type="number" id="c12a" step="0.05" style="width:90px"></label>
+   <label>yüksek &gt; <input type="number" id="c12b" step="0.05" style="width:90px"></label>
+  </div>
+  <p class="mut">Ön değerlerdir; örnek çeşitlerle (TG/76/9) ayarlayın.</p>
+  <p><label class="row"><input type="checkbox" id="dl"> Her çekilen fotoğrafı cihaza indir</label></p>
+  <div class="row"><button class="p" id="save">Kaydet</button><button class="r" id="wipe">Tüm kayıtları sil</button></div>
+  <p class="mut" style="margin-top:14px">Sürüm <span id="surum"></span> · <span id="offl"></span></p>
   <p class="mut" id="qrd"></p>
   <p><button id="upd">Güncellemeyi denetle</button></p>
-  <h2 style="margin-top:20px">QR etiketi biçimi</h2>
-  <p class="mut">Parsel etiketindeki QR kodu şu metni içermeli: <code>GENOTİP|TEKERRÜR</code>, örneğin <code>UHF CAP-1|2</code>. Yalnızca genotip adı da kabul edilir. QR okuma iPhone, iPad ve Android'de çalışır.</p>
-  <h2 style="margin-top:20px">Çekim kuralları</h2>
+  <h2 style="margin-top:18px">Çekim kuralları (TGP/8 Bölüm 11)</h2>
   <ul class="mut">
-   <li><b>Tepeden</b> (yaprak, meyve): organ düz, tek renk bir pano üzerinde (beyaz ya da siyah). Tablet panoya paralel tutulur. Yaprakta sap aşağıda, meyvede sap yukarıda olmalı.</li>
-   <li><b>Yandan</b> (bitki, çiçek pozisyonu): tablet dik tutulur, ufuk düz olmalı.</li>
-   <li><b>Yakın</b> (çiçek, boğum, kaliks): açı şartı yok, fotoğraf kayıt için alınır, skor elle girilir.</li>
-   <li>Karede bir cetvel ya da ölçek bulunması önerilir.</li>
+   <li><b>Tepeden</b> (yaprak, meyve): organ düz, tek renk bir pano üzerinde; madeni para organın yanında, aynı düzlemde. Yaprakta sap aşağıda, meyvede sap yukarıda.</li>
+   <li>Işık homojen olsun; gölge ve parlama ölçümü bozar. Ayrılmış görüntüyü (kırmızı çerçeveli maske) gözle kontrol edin.</li>
+   <li><b>Yandan</b> (bitki duruşu, boy): tablet dik, ufuk düz.</li>
+   <li>Diğer özellikler gözle skorlanır; fotoğraf kayıt içindir.</li>
   </ul>
- </div>
- <style>
- .etk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
- .etk div{border:1px dashed #888;border-radius:8px;padding:8px;text-align:center;background:#fff;color:#000;break-inside:avoid}
- .etk svg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto}
- .etk b{display:block;font-size:15px;line-height:1.2;margin-top:4px}
- @media print{header,#cek,#tab,.noprint{display:none!important}#ayr{display:block!important}main{padding:0;max-width:none}
-  #etkcard{border:0;padding:0;max-width:none}.etk{grid-template-columns:repeat(4,1fr);gap:4mm}.etk div{padding:3mm}.etk svg{max-width:40mm}}
- </style>
- <div class="card" id="etkcard" style="max-width:760px;margin-top:14px">
-  <h2 class="noprint">Parsel QR etiketleri</h2>
-  <p class="mut noprint">Genotip listesinden her parsel için bir etiket üretir. Etiket metni <code>GENOTİP|TEKERRÜR</code> biçimindedir; uygulama okuyunca genotip ve tekerrürü kendisi seçer. Yazdırınca A4'e 4 sütun sığar. Arazide su geçirmez etiket kâğıdı ya da lamine kullanın.</p>
-  <div class="row noprint"><label>Tür <select id="etkt"><option value="r">Her parsel (genotip + tekerrür)</option><option value="g">Yalnız genotip</option></select></label>
-  <button class="p" id="etkb">Etiketleri oluştur</button><button id="etkp">Yazdır</button></div>
-  <div class="etk" id="etk"></div>
  </div>
 </section>
 </main>
 
 <script>
 {
-// ---------- özellik kataloğu (Arti ve ark. 2022, Tablo 1) ----------
-const o=s=>s.split(';').map(x=>{const [c,...l]=x.split(',');return {c:+c,l:l.join(',').trim()}});
-const TRAITS=[
-['PGH','Bitki büyüme şekli','yan','3,Yatık;5,Orta;7,Dik'],
-['PH','Bitki boyu','yan','1,Çok kısa;3,Kısa;5,Orta;7,Uzun;9,Çok uzun'],
-['BrH','Dallanma','yan','3,Seyrek;5,Orta;7,Sık'],
-['SP','Gövde tüylülüğü','yakin','3,Seyrek;5,Orta;7,Yoğun'],
-['SC','Gövde rengi','yakin','1,Yeşil;2,Mor çizgili yeşil;3,Mor;4,Diğer'],
-['NA','Boğum antosiyanini','yakin','1,Yeşil;3,Açık mor;5,Mor;7,Koyu mor'],
-['ACrN','Boğumlarda antosiyanin renklenmesi','yakin','1,Yok;9,Var'],
-['InACN','Boğum antosiyanin yoğunluğu','yakin','1,Çok zayıf;3,Zayıf;5,Orta;7,Kuvvetli;9,Çok kuvvetli'],
-['LC','Yaprak rengi','ust','1,Sarı;2,Açık yeşil;3,Yeşil;4,Koyu yeşil;5,Açık mor;6,Mor;7,Alacalı;8,Diğer'],
-['LS','Yaprak şekli','ust','1,Deltoid;2,Yumurta (ovate);3,Mızrak (lanceolate)','leaf'],
-['LM','Yaprak kenarı','ust','1,Düz;2,Dalgalı;3,Kirpikli'],
-['LP','Yaprak tüylülüğü','yakin','3,Seyrek;5,Orta;7,Yoğun'],
-['LD','Yaprak yoğunluğu','yan','3,Seyrek;5,Orta;7,Sık'],
-['FP','Çiçek pozisyonu','yan','3,Sarkık;5,Orta;7,Dik'],
-['SE','Stigma konumu','yakin','3,İçeride;5,Aynı düzeyde;7,Dışarıda'],
-['CP','Kaliks pigmentasyonu','yakin','0,Yok;1,Var'],
-['CM','Kaliks kenarı','yakin','1,Düz;2,Ara;3,Dişli;4,Diğer'],
-['CA','Kaliks halkası','yakin','0,Yok;1,Var'],
-['AC','Başçık rengi','yakin','1,Beyaz;2,Sarı;3,Soluk mavi;4,Mavi;5,Mor;6,Diğer'],
-['FC','Filament rengi','yakin','1,Beyaz;2,Sarı;3,Yeşil;4,Mavi;5,Açık mor;6,Mor;7,Diğer'],
-['NFA','Koltuktaki çiçek sayısı','yakin','1,Bir;2,İki;3,Üç ve fazla;4,Demet (fasiküllü);5,Diğer'],
-['CS','Korolla şekli','yakin','1,Tekerlek (rotat);2,Çan (kampanulat);3,Diğer'],
-['FrS','Meyve şekli (boyuna)','ust','1,Basık;2,Yuvarlak;3,Kalp;4,Kare;5,Dikdörtgen;6,Yamuk;7,Orta üçgen;8,Dar üçgen;9,Boynuz','fruit'],
-['FrSr','Meyve yüzeyi','ust','1,Düz;2,Yarı buruşuk;3,Buruşuk'],
-['FrSPAt','Sap çukurunda meyve şekli','ust','1,Sivri;2,Geniş açılı;3,Kesik;4,Kalp;5,Loblu'],
-['BEFrA','Meyve ucu çıkıntısı','ust','0,Yok;1,Var'],
-['FrSBE','Meyve ucu şekli','ust','1,Sivri;2,Küt;3,Çökük;4,Çökük ve sivri;5,Diğer']
-].map(([id,n,v,opts,auto])=>({id,n,v,opts:o(opts),auto}));
-const VIEW={ust:'Tepeden: tablet panoya paralel (yatay)',yan:'Yandan: tablet dik, ufuk düz',yakin:'Yakın çekim: açı şartı yok, skor elle girilir'};
-const DEMO_G=['UHF CAP-1','UHF CAP-2','UHF CAP-3','UHF CAP-4','UHF CAP-13','UHF CAP-20','UHF CAP-21','UHF CAP-22','UHF CAP-23','UHF CAP-24','UHF CAP-25','UHF CAP-26','UHF CAP-27','UHF CAP-29','UHF CAP-30','UHF CAP-31','UHF CAP-32','UHF CAP-33','Arka Basant','Solan Bharpur','California Wonder','Yolo Wonder','IIHR-35','IIHR-36','IIHR-37','IIHR-38','IIHR-39'];
+// ===== Katalog: UPOV TG/76/9 + TTSM Türkçe (biber özellikler 2026) =====
+const TG76=[[1,"Fide: Hipokotilde antosiyanin renklenmesi","Seedling: anthocyanin coloration of hypocotyl","QL","VG",0,[[1,"yok"],[9,"var"]]],[2,"Bitki: Duruşu","Plant: habit","QN","VG",0,[[1,"dik"],[2,"yarı dik"],[3,"yatık"]]],[3,"Bitki: Uzunluğu","Plant: height","QN","MG/MS/VG",1,[[1,"çok kısa"],[2,"çok kısadan kısaya"],[3,"kısa"],[4,"kısadan ortaya"],[5,"orta"],[6,"ortadan uzuna"],[7,"uzun"],[8,"uzundan çok uzuna"],[9,"çok uzun"]]],[4,"Bitki: Kısa boğumluluk","Plant: shortened internodes","QL","VG",1,[[1,"yok"],[9,"var"]]],[5,"Bitki: İlk çiçek ile kısa boğumun başladığı noktaya kadar olan boğum sayısı (sadece kısa boğumlu olan çeşitlerde)","Only varieties with plant: shortened internodes: present: number of internodes between the first flower and shortened internodes","QN","MS",0,[[1,"hiç"],[2,"bir-üç"],[3,"üçten fazla"]]],[6,"Bitki: Ana sürgün uzunluğu (kısa boğumlu olmayan çeşitlerde)","Only varieties with plant: shortened internodes: absent: length of internodes","QN","MS/VG",0,[[1,"çok kısa"],[2,"çok kısadan kısaya"],[3,"kısa"],[4,"kısadan ortaya"],[5,"orta"],[6,"ortadan uzuna"],[7,"uzun"],[8,"uzundan çok uzuna"],[9,"çok uzun"]]],[7,"Gövde: Uzunluğu","Stem: length","QN","MS/VG",0,[[1,"çok kısa"],[2,"çok kısadan kısaya"],[3,"kısa"],[4,"kısadan ortaya"],[5,"orta"],[6,"ortadan uzuna"],[7,"uzun"],[8,"uzundan çok uzuna"],[9,"çok uzun"]]],[8,"Gövde: Boğumlarda antosiyanin renklenmesi yoğunluğu","Stem: intensity of anthocyanin coloration of nodes","QN","VG",0,[[1,"yok veya çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[9,"Gövde: Boğumlarda tüylülük","Stem: hairiness of nodes","QN","VG",0,[[1,"yok veya çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[10,"Yaprak: Uzunluk","Leaf blade: length","QN","MS/VG",0,[[1,"çok kısa"],[2,"çok kısadan kısaya"],[3,"kısa"],[4,"kısadan ortaya"],[5,"orta"],[6,"ortadan uzuna"],[7,"uzun"],[8,"uzundan çok uzuna"],[9,"çok uzun"]]],[11,"Yaprak: Genişlik","Leaf blade: width","QN","MS/VG",0,[[1,"çok dar"],[2,"çok dardan dara"],[3,"dar"],[4,"dardan ortaya"],[5,"orta"],[6,"ortadan genişe"],[7,"geniş"],[8,"genişten çok genişe"],[9,"çok geniş"]]],[12,"Yaprak: Uzunluk/genişlik oranı","Leaf blade: ratio length/width","PQ","VG",0,[[1,"düşük"],[2,"orta"],[3,"yüksek"]]],[13,"Yaprak: yeşil renk yoğunluğu","Leaf blade: intensity of green color","QN","VG",0,[[1,"çok açık"],[2,"çok açıktan açığa"],[3,"açık"],[4,"açıktan ortaya"],[5,"orta"],[6,"ortadan koyuya"],[7,"koyu"],[8,"koyudan çok koyuya"],[9,"çok koyu"]]],[14,"Yaprak: Üst yüzeyde antosiyanin renklenmesi yoğunluğu","Leaf blade: intensity of anthocyanin coloration of upper side","QN","VG",0,[[1,"yok veya çok zayıf"],[2,"zayıf"],[3,"orta"],[4,"güçlü"],[5,"çok güçlü"]]],[15,"Yaprak: Alt yüzeyde antosiyanin renklenmesinin dağılımı","Leaf blade: distribution of anthocyanin coloration of lower side","PQ","VG",0,[[1,"yok"],[2,"damarlar boyunca"],[3,"damarlar üzerinde ve uç kısımda dağınık"],[4,"damarlar üzerinde ve her yerde dağınık"],[5,"her yerde"]]],[16,"Yaprak: Çok renklilik","Leaf blade: variegation","QL","VG",0,[[1,"yok"],[9,"var"]]],[17,"Yaprak: Kenardaki dalgalanma","Leaf blade: undulation of margin","QN","VG",0,[[1,"yok veya çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[18,"Yaprak: Kabarcıklık","Leaf blade: blistering","QN","VG",0,[[1,"çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[19,"Yaprak: Mumsuluk","Leaf blade: glossiness","QN","VG",0,[[1,"çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[20,"Çiçeklenmeye başlama zamanı","Time of beginning of flowering","QN","MG/VG",0,[[1,"çok erken"],[2,"very early to early (TTSM formunda yok; TG/76/9)"],[3,"erken"],[4,"erkenden ortaya"],[5,"orta"],[6,"ortadan geçe"],[7,"geç"],[8,"geçten çok geçe"],[9,"çok geç"]]],[21,"Çiçek: Sapın duruşu","Flower: attitude of pedicel","PQ","VG",0,[[1,"dikdörtgen"],[2,"yarı sarkık"],[3,"sarkık"]]],[22,"Çiçek: Rengi","Flower: color","PQ","VG",0,[[1,"beyaz"],[2,"açık mor"],[3,"orta mor"],[4,"koyu mor"]]],[23,"Çiçek: Anterlerde antosiyanin renklenmesi","Flower: anthocyanin coloration of anther","QL","VG",1,[[1,"yok"],[9,"var"]]],[24,"Çiçek: Filamentlerde antosiyanin renklenmesi","Flower: anthocyanin coloration of filament","QL","VG",0,[[1,"yok"],[9,"var"]]],[25,"Erkek kısırlığı","Male sterility","QN","VS",0,[[1,"yok"],[2,"kısmen var"],[3,"tamamen var"]]],[26,"Meyve: Fizyolojik olgunluk öncesi renk","Immature fruit: color","PQ","VG",1,[[1,"yeşilimsi beyaz"],[2,"yeşilimsi sarı"],[3,"yeşil"],[4,"mor"]]],[27,"Meyve: Fizyolojik olgunluk öncesi renk yoğunluğu (olgunluk öncesi rengi yeşil ve mor olanlar için)","Only varieties with Immature fruit: color: green or purple: Immature fruit: intensity of color","QN","VG",1,[[1,"çok açık"],[2,"çok açıktan açığa"],[3,"açık"],[4,"açıktan ortaya"],[5,"orta"],[6,"ortadan koyuya"],[7,"koyu"],[8,"koyudan çok koyuya"],[9,"çok koyu"]]],[28,"Meyve: Fizyolojik olgunluk öncesi antosiyanin renklenmesi (olgunluk öncesi rengi mor olanlar hariç)","Excluding varieties with Immature fruit: color: purple: Immature fruit: anthocyanin coloration","QN","VG",0,[[1,"yok veya çok zayıf"],[2,"orta"],[3,"güçlü"]]],[29,"Meyve: Duruşu","Fruit: attitude","PQ","VG",0,[[1,"dik"],[2,"yatay"],[3,"sarkık"]]],[30,"Meyve: Uzunluğu","Fruit: length","QN","MS/VG",1,[[1,"çok kısa"],[2,"çok kısadan kısaya"],[3,"kısa"],[4,"kısadan ortaya"],[5,"orta"],[6,"ortadan uzuna"],[7,"uzun"],[8,"uzundan çok uzuna"],[9,"çok uzun"]]],[31,"Meyve: Genişliği","Fruit: diameter","QN","MS/VG",1,[[1,"çok dar"],[2,"çok dardan dara"],[3,"dar"],[4,"dardan ortaya"],[5,"orta"],[6,"ortadan genişe"],[7,"geniş"],[8,"genişten çok genişe"],[9,"çok geniş"]]],[32,"Meyve: Uzunluk/Genişlik oranı","Fruit: ratio length/diameter","QN","MS/VG",1,[[1,"çok az"],[2,"çok azdan aza"],[3,"az"],[4,"azdan ortaya"],[5,"orta"],[6,"ortadan fazlaya"],[7,"fazla"],[8,"fazladan çok fazlaya"],[9,"çok fazla"]]],[33,"Meyve: Boyuna kesit şekli","Fruit: shape in longitudinal section","PQ","VG",1,[[1,"kutupları yassı"],[2,"yuvarlak"],[3,"eliptik"],[4,"basık dörtgen"],[5,"kare"],[6,"dikdörtgen"],[7,"kalp şeklinde"],[8,"yumurtamsı"],[9,"üçgen"],[10,"ikizkenar yamuk"]]],[34,"Meyve: Kıvrılma","Fruit: curvature","PQ","VG",0,[[1,"yok"],[2,"C şeklinde"],[3,"S şeklinde"]]],[35,"Meyve: Bükülme","Fruit: twisting","QN","VG",0,[[1,"yok veya çok zayıf"],[2,"orta"],[3,"güçlü"]]],[36,"Meyve: Enine kesit şekli","Fruit: shape in cross section","PQ","VG",0,[[1,"eliptik"],[2,"köşeli"],[3,"yuvarlak"]]],[37,"Meyve: Sapa yakın kısımda dalgalanma (körüklülük)","Fruit: sinuation of pericarp at basal part","QN","VG",1,[[1,"yok veya çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[38,"Meyve: Sapa yakın kısım haricinde dalgalanma","Fruit: sinuation of pericarp excluding basal part","QN","VG",1,[[1,"yok veya çok zayıf"],[2,"orta"],[3,"güçlü"]]],[39,"Meyve: Uç şekli","Fruit: shape of apex","PQ","VG",1,[[1,"çok keskin"],[2,"hafif keskin"],[3,"yuvarlak"],[4,"hafif basık"],[5,"çok basık"]]],[40,"Meyve: Yüzey yapısı","Fruit: texture of surface","QN","VG",0,[[1,"düz veya hafif buruşuk"],[2,"biraz buruşuk"],[3,"güçlü buruşuk"]]],[41,"Meyve: Rengi (Fizyolojik olgunlukta)","Fruit: color","PQ","VG",1,[[1,"sarı"],[2,"turuncu"],[3,"kırmızı"],[4,"kahverengi"],[5,"yeşil"]]],[42,"Meyve: Renk yoğunluğu (Fizyolojik olgunlukta)","Fruit: intensity of color","QN","VG",1,[[1,"çok açık"],[2,"çok açıktan açığa"],[3,"açık"],[4,"açıktan ortaya"],[5,"orta"],[6,"ortadan koyuya"],[7,"koyu"],[8,"koyudan çok koyuya"],[9,"çok koyu"]]],[43,"Meyve: Parlaklık","Fruit: glossiness","QN","VG",0,[[1,"çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[44,"Meyve: Sapta oyukluk derecesi","Fruit: depth of stalk cavity","QN","VG",1,[[1,"yok veya çok sığ"],[2,"çok sığdan sığa"],[3,"sığ"],[4,"sığdan ortaya"],[5,"orta"],[6,"ortadan derine"],[7,"derin"],[8,"derinden çok derine"],[9,"çok derin"]]],[45,"Meyve: Gözenekler arası oluk derinliği","Fruit: depth of interloculary grooves","QN","VG",0,[[1,"yok veya çok sığ"],[2,"çok sığdan sığa"],[3,"sığ"],[4,"sığdan ortaya"],[5,"orta"],[6,"ortadan derine"],[7,"derin"],[8,"derinden çok derine"],[9,"çok derin"]]],[46,"Meyve: Çekirdek evi sayısı (lokul)","Fruit: number of locules","QN","MG/VG",1,[[1,"ağırlıklı iki"],[2,"eşit iki ve üç"],[3,"ağırlıklı üç"],[4,"eşit üç ve dört"],[5,"ağırlıklı dört ve fazla"]]],[47,"Meyve: Et kalınlığı","Fruit: thickness of flesh","QN","VG",1,[[1,"çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[48,"Meyve: Plasentada capsaicin varlığı","Fruit: capsaicin in placenta","QL","VG",1,[[1,"yok"],[9,"var"]]],[49,"Meyve: Tohumlar","Fruit: seeds","QL","VG",0,[[1,"yok"],[9,"var"]]],[50,"Meyve: Sap uzunluğu","Stalk: length","QN","MS/VG",0,[[1,"çok kısa"],[2,"çok kısadan kısaya"],[3,"kısa"],[4,"kısadan ortaya"],[5,"orta"],[6,"ortadan uzuna"],[7,"uzun"],[8,"uzundan çok uzuna"],[9,"çok uzun"]]],[51,"Meyve: Sap kalınlığı","Stalk: thickness","QN","MS/VG",0,[[1,"çok zayıf"],[2,"çok zayıftan zayıfa"],[3,"zayıf"],[4,"zayıftan ortaya"],[5,"orta"],[6,"ortadan güçlüye"],[7,"güçlü"],[8,"güçlüden çok güçlüye"],[9,"çok güçlü"]]],[52,"Meyve: Kaliksin görünümü","Calyx: aspect","QN","VG",0,[[1,"kaplamasız"],[2,"yarı kaplamalı"],[3,"kaplamalı"]]],[53,"Fizyolojik olgunluk zamanı","Time of maturity","QN","MG/VG",1,[[1,"çok erken"],[3,"erken"],[4,"erkenden ortaya"],[5,"orta"],[6,"ortadan geçe"],[7,"geç"],[8,"geçten çok geçe"],[9,"çok geç"]]],[54,"Tütün mozaik virüsü - Tobacco mosaic virus - Grup 0 (TMV: 0)’ne dayanıklılık","Resistance to Tobamovirus - Tobacco mosaic virus - Group 0 (TMV: 0)","QL","VG",0,[[1,"yok"],[9,"var"]]],[55,"Biber hafif benek virüsü - Pepper mild mottle virus - Grup 2 (PMMoV: 1.2)’ne dayanıklılık","Resistance to Tobamovirus - Pepper mild mottle virus - Group 2 (PMMoV: 1.2)","QL","VG",0,[[1,"yok"],[9,"var"]]],[56,"Biber hafif benek virüsü - Pepper mild mottle virus - Grup 3 (PMMoV: 1.2.3)’ne dayanıklılık","Resistance to Tobamovirus - Pepper mild mottle virus - Group 3 (PMMoV: 1.2.3)","QL","VG",0,[[1,"yok"],[9,"var"]]],[57,"Patates Y virüsü Patotip 0 (PVY: 0)’ne dayanıklılık","Resistance to Potato virus Y (PVY) - Pathotype 0 (PVY: 0)","QL","VG",0,[[1,"yok"],[9,"var"]]],[58,"Patates Y virüsü Patotip 1 (PVY: 1)’ne dayanıklılık","Resistance to Potato virus Y (PVY) - Pathotype 1 (PVY: 1)","QL","VG",0,[[1,"yok"],[9,"var"]]],[59,"Patates Y virüsü Patotip 1.2 (PVY: 1.2)’ne dayanıklılık","Resistance to Potato Y virus (PVY) - Pathotype 1.2 (PVY: 1.2)","QL","VG",0,[[1,"yok"],[9,"var"]]],[60,"Kök boğazı yanıklığı - Phytophthora capsici - (Pc)’na dayanıklılık","Resistance to Phytophthora capsici (Pc)","QL","VG",0,[[1,"yok"],[9,"var"]]],[61,"Hıyar mozaik virüsü (CMV)’ne dayanıklılık","Resistance to Cucumber mosaic virus (CMV)","QL","VG",0,[[1,"yok"],[9,"var"]]],[62,"Domates lekeli solgunluk virüsü Patotip 0 (TSWV: 0)’ne dayanıklılık","Resistance to Tomato spotted wilt virus Pathotype 0 (TSWV: 0)","QL","VG",0,[[1,"yok"],[9,"var"]]],[63,"Bakteriyel leke hastalığına dayanıklılık - Xanthomonas spp (ex Xanthomonas campestris pv. vesicatoria) (X spp (ex Xcv)) - Patotip 1","Resistance to Xanthomonas spp (ex Xanthomonas campestris pv. vesicatoria) (X spp (ex Xcv)) - Pathotype 1","QL","VG",0,[[1,"yok"],[9,"var"]]],[64,"Bakteriyel leke hastalığına dayanıklılık - Xanthomonas spp (ex Xanthomonas campestris pv. vesicatoria) (X spp (ex Xcv)) - Patotip 2","Resistance to Xanthomonas spp (ex Xanthomonas campestris pv. vesicatoria) (X spp (ex Xcv)) - Pathotype 2","QL","VG",0,[[1,"yok"],[9,"var"]]],[65,"Bakteriyel leke hastalığına dayanıklılık - Xanthomonas spp (ex Xanthomonas campestris pv. vesicatoria) (X spp (ex Xcv)) - Patotip 3","Resistance to Xanthomonas spp (ex Xanthomonas campestris pv. vesicatoria) (X spp (ex Xcv)) - Pathotype 3","QL","VG",0,[[1,"yok"],[9,"var"]]],[66,"Kök-ur nematodu Meloidogyne incognita (Mi)’na dayanıklılık","Resistance to Meloidogyne incognita (Mi)","QL","MS/VG",0,[[1,"yok"],[9,"var"]]]];
+const VIEW_OF=n=>[2,3,7,21,29].includes(n)?'yan':((n>=10&&n<=19)||(n>=30&&n<=45)||n===50||n===51||n===52)?'ust':[20,25,53].includes(n)?'zaman':n>=54?'lab':'yakin';
+const VIEW={ust:'Tepeden: tablet panoya paralel',yan:'Yandan: tablet dik, ufuk düz',yakin:'Yakın çekim: açı şartı yok',zaman:'Zamana bağlı gözlem: fotoğraf gerekmez',lab:'Laboratuvar testi: fotoğraf gerekmez'};
+const AUTO={10:'leaf',11:'leaf',12:'leaf',30:'fruit',31:'fruit',32:'fruit',33:'fruit'};
+function mkCat(rows){return rows.map(([no,tr,en,tur,yon,ast,dz])=>({no,id:'C'+no,tr,en,tur,yon,ast,dz:dz.map(([c,l])=>({c,l})),v:VIEW_OF(no),auto:AUTO[no]||null,meas:/M[SG]/.test(yon)}))}
 
-// ---------- referans çizimler: genişlik profilleri ----------
-// t: 0 = yaprakta taban (sap ucu), meyvede sap omzu; 1 = uç. w(t) en çok 1.
+// ===== Referans çizimler (profil) =====
 const pq=(p,q)=>t=>{const m=Math.pow(p/(p+q),p)*Math.pow(q/(p+q),q);return Math.pow(t,p)*Math.pow(1-t,q)/m};
 const sup=n=>t=>Math.pow(Math.max(0,1-Math.pow(Math.abs(2*t-1),n)),1/n);
 const tri=(peak,end)=>t=>t<peak?Math.sqrt(t/peak):1-(1-end)*(t-peak)/(1-peak);
-const REF={
- leaf:{1:{f:t=>t<.15?Math.sqrt(t/.15):Math.pow((1-t)/.85,.9),a:1.3},2:{f:pq(.55,1),a:1.65},3:{f:pq(.6,.95),a:2.9}},
- fruit:{1:{f:sup(2.2),a:.72},2:{f:sup(2),a:1},3:{f:t=>t<.22?Math.sqrt(t/.22):Math.pow((1-t)/.78,.75),a:1.15},4:{f:sup(5),a:1},5:{f:sup(5),a:1.55},
-  6:{f:t=>sup(6)(t)*(1-.42*t),a:1.1},7:{f:tri(.15,.12),a:1.6},8:{f:tri(.12,.08),a:2.6},9:{f:tri(.08,.03),a:4.5}}
-};
-const N=40;
-const prof=f=>Array.from({length:N},(_,i)=>f((i+.5)/N));
-for(const k in REF)for(const c in REF[k])REF[k][c].p=prof(REF[k][c].f);
-
-function shapeSVG(p,a,kind,col){ // p: profil, a: boy/en
- const H=80,maxW=Math.min(70,H/a),h=maxW*a,y0=(84-h)/2,cx=42;
- const pts=p.map((w,i)=>[i/(p.length-1),w]);
- if(kind==='leaf'&&p[0]>.05){pts.forEach(q=>q[0]=.04+.96*q[0]);pts.unshift([0,0])} // tabanı sapa bağla
- // leaf: taban altta; fruit: sap üstte
+const N=40,prof=f=>Array.from({length:N},(_,i)=>f((i+.5)/N));
+// meyve (C33, TG/76/9): t=0 sap omzu, 1 uç
+const FRUIT={1:{f:sup(2.2),a:.7},2:{f:sup(2),a:1},3:{f:sup(2),a:1.5},4:{f:sup(5),a:.7},5:{f:sup(5),a:1},6:{f:sup(5),a:1.55},
+ 7:{f:t=>t<.22?Math.sqrt(t/.22):Math.pow((1-t)/.78,.75),a:1.15},8:{f:pq(.5,.9),a:1.35},9:{f:tri(.12,.08),a:2.4},10:{f:t=>sup(6)(t)*(1-.42*t),a:1.1}};
+for(const k in FRUIT)FRUIT[k].p=prof(FRUIT[k].f);
+const LEAFP=prof(pq(.55,1)); // yaprak ana çizimi (t=0 taban)
+function shapeSVG(p,a,kind,col){
+ const H=64,maxW=Math.min(58,H/a),h=maxW*a,y0=(70-h)/2,cx=35;
+ const pts=p.map((w,i)=>[i/(p.length-1),w]);if(kind==='leaf'&&p[0]>.05){pts.forEach(q=>q[0]=.04+.96*q[0]);pts.unshift([0,0])}
  const Y=t=>kind==='leaf'?y0+h-t*h:y0+t*h;
- const L=pts.map(([t,w])=>`${(cx-w*maxW/2).toFixed(1)},${Y(t).toFixed(1)}`);
- const R=pts.slice().reverse().map(([t,w])=>`${(cx+w*maxW/2).toFixed(1)},${Y(t).toFixed(1)}`);
- const stem=kind==='leaf'?`<line x1="${cx}" y1="${y0+h}" x2="${cx}" y2="84" stroke="${col}" stroke-width="2"/>`:`<path d="M${cx} ${y0+1} q2 -6 6 -8" fill="none" stroke="${col}" stroke-width="2.5"/>`;
- return `<svg viewBox="0 0 84 84" aria-hidden="true"><polygon points="${L.concat(R).join(' ')}" fill="${col}22" stroke="${col}" stroke-width="2"/>${stem}</svg>`;
+ const L=pts.map(([t,w])=>`${(cx-w*maxW/2).toFixed(1)},${Y(t).toFixed(1)}`),R=pts.slice().reverse().map(([t,w])=>`${(cx+w*maxW/2).toFixed(1)},${Y(t).toFixed(1)}`);
+ const stem=kind==='leaf'?`<line x1="${cx}" y1="${y0+h}" x2="${cx}" y2="70" stroke="${col}" stroke-width="2"/>`:`<path d="M${cx} ${y0+1} q2 -5 5 -7" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+ return `<svg viewBox="0 0 70 70" aria-hidden="true"><polygon points="${L.concat(R).join(' ')}" fill="${col}22" stroke="${col}" stroke-width="2"/>${stem}</svg>`;
 }
 
-// ---------- görüntü analizi ----------
-function otsu(h,tot){let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=0,th=0;
- for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}return th}
-
-function analyze(src,kind){ // src: canvas/img/video
+// ===== Görüntü analizi =====
+function otsu(h,tot){let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=0,th=0;for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}return th}
+function analyze(src,kind,coinMM){
  const sw=src.videoWidth||src.naturalWidth||src.width,sh=src.videoHeight||src.naturalHeight||src.height;
- const sc=Math.min(1,360/Math.max(sw,sh)),W=Math.round(sw*sc),H=Math.round(sh*sc);
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});
- cx.drawImage(src,0,0,W,H);const d=cx.getImageData(0,0,W,H).data;
- // arka plan rengi: kenar şeridinin medyanı
+ const sc=Math.min(1,640/Math.max(sw,sh)),W=Math.round(sw*sc),H=Math.round(sh*sc);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(src,0,0,W,H);
+ const d=cx.getImageData(0,0,W,H).data;
  const m=Math.max(2,Math.round(Math.min(W,H)*.03)),br=[],bg=[],bb=[];
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(x<m||y<m||x>=W-m||y>=H-m){const i=4*(y*W+x);br.push(d[i]);bg.push(d[i+1]);bb.push(d[i+2])}}
- const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]};const B=[med(br),med(bg),med(bb)];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<m||y<m||x>=W-m||y>=H-m){const i=4*(y*W+x);br.push(d[i]);bg.push(d[i+1]);bb.push(d[i+2])}
+ const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]},B=[med(br),med(bg),med(bb)];
  const dist=new Uint8Array(W*H),hist=new Array(256).fill(0);
  for(let i=0;i<W*H;i++){const v=Math.min(255,Math.round((Math.abs(d[4*i]-B[0])+Math.abs(d[4*i+1]-B[1])+Math.abs(d[4*i+2]-B[2]))/3));dist[i]=v;hist[v]++}
  const th=Math.max(12,otsu(hist,W*H));
  let mk=new Uint8Array(W*H);for(let i=0;i<W*H;i++)mk[i]=dist[i]>th?1:0;
- // 3x3 çoğunluk süzgeci
  const m2=new Uint8Array(W*H);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){let s=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)s+=mk[(y+j)*W+x+i];m2[y*W+x]=s>=5?1:0}mk=m2;
- // en büyük bağlı bileşen
- const lab=new Int32Array(W*H);let best=0,bestN=0,cur=0;const st=[];
- for(let s=0;s<W*H;s++){if(!mk[s]||lab[s])continue;cur++;let n=0;st.push(s);lab[s]=cur;
-  while(st.length){const p=st.pop();n++;const x=p%W,y=(p/W)|0;
+ // bağlı bileşenler
+ const lab=new Int32Array(W*H),comps=[];let cur=0;const st=[];
+ for(let s=0;s<W*H;s++){if(!mk[s]||lab[s])continue;cur++;let n=0,x0=1e9,x1=-1,y0=1e9,y1=-1;st.push(s);lab[s]=cur;
+  while(st.length){const p=st.pop();n++;const x=p%W,y=(p/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
    if(x>0&&mk[p-1]&&!lab[p-1]){lab[p-1]=cur;st.push(p-1)}if(x<W-1&&mk[p+1]&&!lab[p+1]){lab[p+1]=cur;st.push(p+1)}
    if(y>0&&mk[p-W]&&!lab[p-W]){lab[p-W]=cur;st.push(p-W)}if(y<H-1&&mk[p+W]&&!lab[p+W]){lab[p+W]=cur;st.push(p+W)}}
-  if(n>bestN){bestN=n;best=cur}}
- if(bestN<W*H*.02)return {err:'Fotoğrafta belirgin bir nesne bulunamadı. Organı düz, tek renk bir zemin üzerine koyun.'};
- // eksen: yaprakta PCA (dikeyden en çok 35°), meyvede dikey
+  comps.push({id:cur,n,x0,x1,y0,y1})}
+ comps.sort((a,b)=>b.n-a.n);
+ const org=comps[0];
+ if(!org||org.n<W*H*.02)return {err:'Fotoğrafta belirgin bir organ bulunamadı. Organı düz, tek renk bir zemine koyun.'};
+ // madeni para: yuvarlak, kutusunu ~%78.5 dolduran, organa değmeyen bileşen
+ let coin=null;
+ for(const c of comps.slice(1,8)){const bw=c.x1-c.x0+1,bh=c.y1-c.y0+1,asp=bw/bh,fill=c.n/(bw*bh);
+  if(c.n>W*H*.002&&asp>.85&&asp<1.18&&fill>.70&&fill<.86&&c.x0>0&&c.y0>0&&c.x1<W-1&&c.y1<H-1){coin=c;break}}
+ const best=org.id,bestN=org.n;
  let sx=0,sy=0;for(let p=0;p<W*H;p++)if(lab[p]===best){sx+=p%W;sy+=(p/W)|0}const mx=sx/bestN,my=sy/bestN;
  let vx=0,vy=-1;
  if(kind==='leaf'){let a=0,b=0,c=0;for(let p=0;p<W*H;p++)if(lab[p]===best){const x=p%W-mx,y=((p/W)|0)-my;a+=x*x;b+=x*y;c+=y*y}
-  const ang=.5*Math.atan2(2*b,a-c);let ux=Math.cos(ang),uy=Math.sin(ang);if(uy>0){ux=-ux;uy=-uy}
-  const tilt=Math.acos(-uy)*180/Math.PI;if(tilt<=35){vx=ux;vy=uy}}
- const px=-vy,py=vx; // dik eksen
- const mn={},mxw={};let s0=1e9,s1=-1e9;
+  const ang=.5*Math.atan2(2*b,a-c);let ux=Math.cos(ang),uy=Math.sin(ang);if(uy>0){ux=-ux;uy=-uy}if(Math.acos(-uy)*180/Math.PI<=35){vx=ux;vy=uy}}
+ const px=-vy,py=vx,mn={},mxw={};let s0=1e9,s1=-1e9;
  for(let p=0;p<W*H;p++)if(lab[p]===best){const x=p%W-mx,y=((p/W)|0)-my,s=Math.round(x*vx+y*vy),u=x*px+y*py;
   if(!(s in mn)){mn[s]=u;mxw[s]=u}else{if(u<mn[s])mn[s]=u;if(u>mxw[s])mxw[s]=u}if(s<s0)s0=s;if(s>s1)s1=s}
- let w=[];for(let s=s0;s<=s1;s++)w.push(s in mn?mxw[s]-mn[s]+1:0); // w[0] = alt uç
- if(kind==='fruit')w.reverse(); // meyvede üstten (sap) başla
+ let w=[];for(let s=s0;s<=s1;s++)w.push(s in mn?mxw[s]-mn[s]+1:0);
+ if(kind==='fruit')w.reverse();
  const maxW=Math.max(...w);let a0=0,a1=w.length-1;
- while(a0<a1&&w[a0]<.25*maxW)a0++; // yaprakta sap, meyvede sap kısmı atılır
+ while(a0<a1&&w[a0]<.25*maxW)a0++;
  if(kind==='fruit')while(a1>a0&&w[a1]<.02*maxW)a1--;
  w=w.slice(a0,a1+1);const Lb=w.length;
  const p=Array.from({length:N},(_,i)=>{const x=(i+.5)/N*(Lb-1),k=Math.floor(x),f=x-k;return ((w[k]||0)*(1-f)+(w[Math.min(Lb-1,k+1)]||0)*f)/maxW});
  const aspect=Lb/maxW;
- const scores=Object.entries(REF[kind]).map(([c,r])=>{let e=0;for(let i=0;i<N;i++)e+=(p[i]-r.p[i])**2;const dd=Math.sqrt(e/N)+.35*Math.abs(Math.log(aspect/r.a));return {c:+c,d:dd}});
- const T=.06,ex=scores.map(s=>Math.exp(-s.d/T)),Z=ex.reduce((a,b)=>a+b,0);
- scores.forEach((s,i)=>s.pr=ex[i]/Z);scores.sort((a,b)=>a.d-b.d);
- // maske önizlemesi
- const md=cx.createImageData(W,H);for(let i=0;i<W*H;i++){const on=lab[i]===best;md.data[4*i]=on?d[4*i]:d[4*i]*.25;md.data[4*i+1]=on?d[4*i+1]:d[4*i+1]*.25;md.data[4*i+2]=on?d[4*i+2]:d[4*i+2]*.25;md.data[4*i+3]=255}
- cx.putImageData(md,0,0);
+ const pxmm=coin&&coinMM?(Math.sqrt(4*coin.n/Math.PI)/coinMM):null;
  const at=f=>{const x=f*N-.5,k=Math.max(0,Math.min(N-2,Math.floor(x))),u=Math.max(0,Math.min(1,x-k));return p[k]*(1-u)+p[k+1]*u};
  let im=0;for(let i=1;i<N;i++)if(p[i]>p[im])im=i;
- const feat={BoyEn:aspect,MaxGenKonum:(im+.5)/N,G10:at(.1),G25:at(.25),G50:at(.5),G75:at(.75),G90:at(.9),Doluluk:p.reduce((a,b)=>a+b,0)/N};
- return {profile:p,aspect,feat,scores,best:scores[0],mask:cv.toDataURL('image/jpeg',.7)};
+ const feat={BoyEn:aspect,MaxGenKonum:(im+.5)/N,G10:at(.1),G25:at(.25),G50:at(.5),G75:at(.75),G90:at(.9),Doluluk:p.reduce((x,y)=>x+y,0)/N};
+ let scores=null;
+ if(kind==='fruit'){scores=Object.entries(FRUIT).map(([c,r])=>{let e=0;for(let i=0;i<N;i++)e+=(p[i]-r.p[i])**2;return {c:+c,d:Math.sqrt(e/N)+.35*Math.abs(Math.log(aspect/r.a))}});
+  const T=.06,ex=scores.map(s=>Math.exp(-s.d/T)),Z=ex.reduce((x,y)=>x+y,0);scores.forEach((s,i)=>s.pr=ex[i]/Z);scores.sort((x,y)=>x.d-y.d)}
+ // maske önizleme (+ para çerçevesi)
+ const md=cx.createImageData(W,H);for(let i=0;i<W*H;i++){const on=lab[i]===best||(coin&&lab[i]===coin.id),k=on?1:.25;md.data[4*i]=d[4*i]*k;md.data[4*i+1]=d[4*i+1]*k;md.data[4*i+2]=d[4*i+2]*k;md.data[4*i+3]=255}
+ cx.putImageData(md,0,0);
+ if(coin){cx.strokeStyle='#ffd400';cx.lineWidth=3;cx.strokeRect(coin.x0-3,coin.y0-3,coin.x1-coin.x0+7,coin.y1-coin.y0+7)}
+ return {profile:p,aspect,feat,scores,best:scores?scores[0]:null,LenMM:pxmm?Lb/pxmm:null,WidMM:pxmm?maxW/pxmm:null,coin:!!coin,mask:cv.toDataURL('image/jpeg',.7)};
 }
-window.DUS={analyze,REF,TRAITS};
+window.DUS={analyze,FRUIT};
 
-// ---------- durum ----------
-const K='dus-saha-v1';
-let S={trial:'Biber DUS',genos:DEMO_G.slice(),nrep:3,tol:3,dl:true,data:{},thumbs:{},shapes:[]};
-try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)S=Object.assign(S,s)}catch(e){}
-if(!Array.isArray(S.shapes))S.shapes=[];
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){try{S.thumbs={};localStorage.setItem(K,JSON.stringify(S))}catch(e2){}}};
+// ===== Durum =====
+const K='dus-saha-v2';
+const DEF={ver:'1.9',trial:'Biber FYD',cat:null,catSrc:'TG/76/9 + TTSM 2026',ces:[],parcels:[],pn:{},pl:{},td:{},shapes:[],set:{tol:3,coin:26.15,c12a:1.6,c12b:2.2,dl:false}};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)S=Object.assign(S,s);S.set=Object.assign({},DEF.set,S.set||{})}catch(e){}
+let CAT=mkCat(S.cat||TG76);
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){note('Kayıt alanı doldu: Çizelge › Excel indir ile verinizi alın.',8000)}};
 const $=id=>document.getElementById(id);
-const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ti=0,lastRes=null;
-const key=()=>$('geno').value+'|'+$('rep').value;
-const tr=()=>TRAITS[ti];
-
-function fillSel(){
- $('geno').innerHTML=S.genos.map(g=>`<option>${esc(g)}</option>`).join('');
- $('rep').innerHTML=Array.from({length:S.nrep},(_,i)=>`<option>${i+1}</option>`).join('');
- $('trait').innerHTML=TRAITS.map((t,i)=>`<option value="${i}">${esc(t.id)} · ${esc(t.n)}${t.auto?' (otomatik)':''}</option>`).join('');
+const pkey=p=>p.yil+'|'+p.lok+'|'+p.parsel;
+const curP=()=>S.parcels[+$('parsel').value]||null;
+const curB=()=>+$('bitki').value||0;
+const tr=()=>CAT[ti];
+function demoPlan(){if(S.parcels.length)return;makePlan(['A01*','A02*','R01','R02'],new Date().getFullYear(),'Deneme',3,10);S.demo=true}
+function makePlan(lines,yil,lok,tek,nb){
+ S.ces=[];S.parcels=[];const n=lines.length,mul=n>99?1000:100;
+ lines.forEach(l=>{const a=l.trim().endsWith('*');S.ces.push({kod:l.replace('*','').trim(),durum:a?'Aday':'Referans'})});
+ for(let r=1;r<=tek;r++)S.ces.forEach((c,i)=>S.parcels.push({yil,lok,tek:r,parsel:r*mul+i+1,cesit:c.kod,nb}));
+ S.pn={};S.pl={};S.td={};S.shapes=[];S.demo=false;save();
 }
+
+// ===== Çekim paneli =====
+function fillSel(){
+ $('parsel').innerHTML=S.parcels.map((p,i)=>`<option value="${i}">${esc(p.parsel)} · ${esc(p.cesit)} · T${esc(p.tek)}${p.yil?' · '+esc(p.yil):''}</option>`).join('');
+ fillTraits();fillB();
+}
+function fillB(){const p=curP(),n=p?p.nb||0:0;const v=$('bitki').value;$('bitki').innerHTML='<option value="0">Parsel geneli</option>'+Array.from({length:n},(_,i)=>`<option value="${i+1}">Bitki ${i+1}</option>`).join('');if(v&&+v<=n)$('bitki').value=v}
+function fillTraits(){const only=$('onlyFoto').checked;$('trait').innerHTML=CAT.map((t,i)=>(only&&!t.auto)?'':`<option value="${i}">${esc(t.id)} · ${esc(t.tr)}${t.auto?' (foto)':''}</option>`).join('');if(only&&!tr().auto)ti=CAT.findIndex(t=>t.auto);$('trait').value=ti}
+function getVal(){const p=curP();if(!p)return null;const k=pkey(p),b=curB(),t=tr();return b?((S.pl[k+'|'+b]||{})[t.id]):((S.pn[k]||{})[t.id])}
+function setVal(v,src){const p=curP();if(!p)return;const k=pkey(p),b=curB(),t=tr();const o=b?(S.pl[k+'|'+b]=S.pl[k+'|'+b]||{}):(S.pn[k]=S.pn[k]||{});
+ if(v===''||v==null)delete o[t.id];else o[t.id]=v;if(src==='oto'){(S.auto=S.auto||{})[k+'|'+b+'|'+t.id]=1}save();drawTrait()}
 function drawTrait(){
- const t=tr();$('trait').value=ti;$('tname').textContent=t.n+' ('+t.id+')';$('view').textContent=VIEW[t.v]+(t.auto?(t.auto==='leaf'?' · Yaprağın sapı aşağıda olsun.':' · Meyvenin sapı yukarıda olsun.'):'');
- const rec=(S.data[key()]||{})[t.id];
- $('codes').innerHTML=t.opts.map(op=>`<button data-c="${op.c}" class="${rec&&rec.c===op.c?'on':''} ${lastRes&&lastRes.t===t.id&&lastRes.best.c===op.c?'sug':''}">${op.c} · ${esc(op.l)}</button>`).join('');
- if(t.auto){const hit=lastRes&&lastRes.t===t.id?lastRes.best.c:null;
-  $('refbox').innerHTML='<div class="mut" style="margin-top:10px">Referans çizimler</div><div class="refs">'+t.opts.map(op=>{const r=REF[t.auto][op.c];return `<div class="ref ${hit===op.c?'hit':''}">${shapeSVG(r.p,r.a,t.auto,'#1f6b34')}${op.c} · ${esc(op.l)}</div>`}).join('')+'</div>';
- }else $('refbox').innerHTML='';
- if(!(lastRes&&lastRes.t===t.id))$('res').innerHTML=rec?`<div class="res">Kayıtlı skor: <b>${rec.c}</b> ${rec.src==='oto'?'(fotoğraftan, güven %'+Math.round(rec.conf*100)+')':'(elle)'}</div>`:'';
- const r=S.data[key()]||{},n=TRAITS.filter(x=>r[x.id]).length;$('prog').textContent=`${$('geno').value} / T${$('rep').value}: ${n} / ${TRAITS.length} özellik skorlandı`+(tr().auto?` · bu parselde ${nShapes($('geno').value,+$('rep').value,tr().id)} ${tr().auto==='leaf'?'yaprak':'meyve'} ölçüldü (aynı özellik için yeni fotoğraf çekerek artırın)`:'');
+ const t=tr(),p=curP(),b=curB();if(!t)return;$('trait').value=ti;
+ $('tname').textContent=t.id+' · '+t.tr;
+ $('tinfo').innerHTML=`${esc(t.en)} · <b>${esc(t.tur)}</b> · ${esc(t.yon)}${t.ast?' · (*)':''}`;
+ $('view').textContent=VIEW[t.v]+(t.auto==='leaf'?' · Yaprak sapı aşağıda; yanında madeni para.':t.auto==='fruit'?' · Meyve sapı yukarıda; yanında madeni para.':'');
+ const v=getVal(),useNum=b&&t.meas;
+ let h='';
+ if(!p)h='<p class="res">Önce Plan sekmesinden bir plan yükleyin ya da oluşturun.</p>';
+ else if(useNum)h=`<div class="row" style="margin-top:8px"><label>Ölçüm (bitki ${b}) <input type="number" step="any" id="numv" value="${v!=null?esc(v):''}" style="width:130px"></label><span class="mut">${t.no===30||t.no===31||t.no===10||t.no===11?'mm':''}</span><button id="numok" class="p">Kaydet</button><button id="numdel">Sil</button></div>`;
+ else h=`<div class="mut" style="margin-top:6px">${b?'Bitki '+b+' notu':'Parsel notu'}:</div><div class="codes">${t.dz.map(o=>`<button data-c="${o.c}" class="${v===o.c?'on':''} ${lastRes&&lastRes.sug&&lastRes.sug[t.id]===o.c?'sug':''}">${o.c} · ${esc(o.l)}</button>`).join('')}${v!=null?'<button data-c="">Sil</button>':''}</div>`;
+ $('entry').innerHTML=h;
+ if(useNum&&p){$('numok').onclick=()=>{const x=$('numv').value;setVal(x===''?null:+x)};$('numdel').onclick=()=>setVal(null)}
+ if(t.no===33){const hit=lastRes&&lastRes.sug?lastRes.sug.C33:null;$('refbox').innerHTML='<div class="mut" style="margin-top:10px">Referans çizimler (TG/76/9, C33)</div><div class="refs">'+t.dz.map(o=>{const r=FRUIT[o.c];return r?`<div class="ref ${hit===o.c?'hit':''}">${shapeSVG(r.p,r.a,'fruit','#1f6b34')}${o.c} · ${esc(o.l)}</div>`:''}).join('')+'</div>'}
+ else if(t.no===12){const hit=lastRes&&lastRes.sug?lastRes.sug.C12:null;const A=[S.set.c12a-.25,(S.set.c12a+S.set.c12b)/2,S.set.c12b+.35];$('refbox').innerHTML='<div class="mut" style="margin-top:10px">Uzunluk/genişlik oranı: düşük &lt; '+S.set.c12a+' · yüksek &gt; '+S.set.c12b+'</div><div class="refs">'+t.dz.map((o,i)=>`<div class="ref ${hit===o.c?'hit':''}">${shapeSVG(LEAFP,A[i],'leaf','#1f6b34')}${o.c} · ${esc(o.l)}</div>`).join('')+'</div>'}
+ else $('refbox').innerHTML='';
+ if(p){const k=pkey(p),done=CAT.filter(x=>(S.pn[k]||{})[x.id]!=null).length;let pb=0;for(let i=1;i<=(p.nb||0);i++)if(S.pl[k+'|'+i]&&Object.keys(S.pl[k+'|'+i]).length)pb++;
+  const ns=S.shapes.filter(x=>x.k===k&&(t.auto?x.t===t.auto:true)).length;
+  $('prog').textContent=`Parsel ${p.parsel} (${p.cesit}, T${p.tek}): ${done}/${CAT.length} parsel notu · ${pb}/${p.nb||0} bitkide kayıt`+(t.auto?` · ${ns} ${t.auto==='leaf'?'yaprak':'meyve'} fotoğrafı ölçüldü`:'');
+  const td=S.td[k]||{};$('tdInc').value=td.inc??'';$('tdTip').value=td.tip??'';$('tdOz').value=td.oz??''}
  drawGuide();
 }
-const FEATS=['BoyEn','MaxGenKonum','G10','G25','G50','G75','G90','Doluluk'];
-function shapeRec(c){if(!(lastRes&&lastRes.t===tr().id&&lastRes.feat))return;
- if(lastRes.rec){lastRes.rec.Kod=c;return}
- const d=new Date(),pd=n=>String(n).padStart(2,'0');
- const r={g:$('geno').value,r:+$('rep').value,t:tr().id,zaman:`${d.getFullYear()}-${pd(d.getMonth()+1)}-${pd(d.getDate())} ${pd(d.getHours())}:${pd(d.getMinutes())}`,Oneri:lastRes.best.c,Guven:+lastRes.best.pr.toFixed(3),Kod:c};
- FEATS.forEach(f=>r[f]=+lastRes.feat[f].toFixed(4));S.shapes.push(r);lastRes.rec=r}
-function nShapes(g,rp,t){return S.shapes.filter(x=>x.g===g&&x.r===rp&&x.t===t).length}
-function setScore(c,src,conf){const k=key();(S.data[k]=S.data[k]||{})[tr().id]={c,src,conf:conf||null};shapeRec(c);save();drawTrait()}
+$('entry').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;const c=b.dataset.c;setVal(c===''?null:+c,lastRes&&lastRes.sug&&lastRes.sug[tr().id]===+c?'oto':'el')};
+['tdInc','tdTip','tdOz'].forEach(id=>$(id).onchange=()=>{const p=curP();if(!p)return;const k=pkey(p);S.td[k]={inc:$('tdInc').value===''?null:+$('tdInc').value,tip:$('tdTip').value===''?null:+$('tdTip').value,oz:$('tdOz').value.trim()};save()});
 
-// ---------- kamera, su terazisi ----------
-const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0,qrPause=0,hintHold=0;
+// ===== Kamera, su terazisi =====
+const vid=$('vid'),ov=$('ov');let stream=null,g=null,okSince=0,frozen=false,qrOn=false,qrDet=null,qrT=0,qrPause=0,hintHold=0,qrPass=0;
 let perm='';
-function askSensor(){ // iPhone/iPad: izin dokunmanın içinde, hiçbir await'ten önce istenmeli
- const ps=[];
+function askSensor(){const ps=[];
  if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)ps.push(DeviceMotionEvent.requestPermission().catch(e=>'hata: '+e.name));
  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)ps.push(DeviceOrientationEvent.requestPermission().catch(e=>'hata: '+e.name));
- listenSensor();
- return Promise.all(ps).then(r=>{perm=r.join(', ');return perm});
-}
+ listenSensor();return Promise.all(ps).then(r=>{perm=r.join(', ');return perm})}
 let listening=false,gm=0;
 function listenSensor(){if(listening)return;listening=true;
  window.addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null){g=[a.x,a.y,a.z];gm=performance.now()}});
- window.addEventListener('deviceorientation',e=>{if(e.beta==null||performance.now()-gm<500)return;const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180;
-  g=[9.81*Math.cos(b)*Math.sin(c),9.81*Math.sin(b),9.81*Math.cos(b)*Math.cos(c)]});
-}
-function noSensor(){
- const ios=typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission;
- $('deg').innerHTML='sensör yok';
+ window.addEventListener('deviceorientation',e=>{if(e.beta==null||performance.now()-gm<500)return;const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180;g=[9.81*Math.cos(b)*Math.sin(c),9.81*Math.sin(b),9.81*Math.cos(b)*Math.cos(c)]})}
+function noSensor(){const ios=typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission;$('deg').textContent='sensör yok';
  $('hint').innerHTML=(ios?`Hareket sensörü izni${perm?' ('+esc(perm)+')':''} alınamadı. <button id="sens" class="p" style="min-height:36px;margin-left:6px">Sensör izni ver</button>`:'Eğim sensörü okunamadı: elle çekin.');
- const b=document.getElementById('sens');if(b)b.onclick=()=>askSensor().then(r=>{setTimeout(()=>{if(!g)noSensor()},1500)});
-}
-async function startCam(){
- const pp=askSensor();
- try{
-  await pp;
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+ const b=document.getElementById('sens');if(b)b.onclick=()=>askSensor().then(()=>setTimeout(()=>{if(!g)noSensor()},1500))}
+async function startCam(){const pp=askSensor();
+ try{await pp;stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
   vid.srcObject=stream;await vid.play();$('cmsg').hidden=true;$('lvl').hidden=false;$('deg').hidden=false;$('hint').hidden=false;
-  setTimeout(()=>{if(!g)noSensor()},2500);
-  requestAnimationFrame(loop);
- }catch(e){$('cmsg').innerHTML='<div><p>Kamera açılamadı ('+esc(e.name||e)+').</p><p>Tablette bu dosyayı bir HTTPS adresinden açın ya da "Dosyadan fotoğraf" düğmesiyle cihazın kamerasını kullanın.</p></div>'}
-}
+  setTimeout(()=>{if(!g)noSensor()},2500);requestAnimationFrame(loop);
+ }catch(e){$('cmsg').innerHTML='<div><p>Kamera açılamadı ('+esc(e.name||e)+').</p><p>Uygulamayı HTTPS adresinden açın ya da "Dosyadan fotoğraf" düğmesini kullanın.</p></div>'}}
 function note(msg,ms){$('res').innerHTML='<div class="res">'+esc(msg)+'</div>';const h=$('hint');h.hidden=false;h.textContent=msg;hintHold=performance.now()+(ms||5000)}
-function tilt(){ // derece cinsinden hata ve kabarcık konumu
- if(!g)return null;const [ax,ay,az]=g,G=Math.hypot(ax,ay,az)||9.81;
+function tilt(){if(!g)return null;const [ax,ay,az]=g,G=Math.hypot(ax,ay,az)||9.81;
  const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*Math.PI/180;
  const sx=ax*Math.cos(ang)+ay*Math.sin(ang),sy=-ax*Math.sin(ang)+ay*Math.cos(ang);
  if(tr().v==='ust'){const e=Math.acos(Math.min(1,Math.abs(az)/G))*180/Math.PI;return {e,bx:sx/G,by:-sy/G}}
- const pitch=Math.asin(Math.min(1,Math.abs(az)/G))*180/Math.PI;let roll=Math.atan2(sx,Math.abs(sy))*180/Math.PI;
- return {e:Math.max(pitch,Math.abs(roll)),bx:roll/30,by:(az/G)}
-}
+ const pitch=Math.asin(Math.min(1,Math.abs(az)/G))*180/Math.PI,roll=Math.atan2(sx,Math.abs(sy))*180/Math.PI;return {e:Math.max(pitch,Math.abs(roll)),bx:roll/30,by:az/G}}
 let lastErr='';
-function loop(){
- if(!stream)return;
- try{loopBody()}catch(e){const m=(e&&e.message)||String(e);if(m!==lastErr){lastErr=m;note('Hata: '+m,8000)}}
- requestAnimationFrame(loop);
-}
-function loopBody(){
- const t=tr(),l=$('lvl');
- if(!frozen){
-  const k=tilt();
-  const hold=performance.now()<hintHold,H=hold?{set textContent(v){}}:$('hint');
-  if(t.v==='yakin'){l.classList.add('ok');$('deg').textContent='serbest';H.textContent='Yakın çekim: açı şartı yok.';$('bub').style.transform='none'}
-  else if(k){const ok=k.e<=S.tol;l.classList.toggle('ok',ok);$('deg').textContent=k.e.toFixed(1)+'°';
-   const R=37,cl=v=>Math.max(-1,Math.min(1,v));$('bub').style.transform=`translate(${cl(k.bx*3)*R}px,${cl(k.by*3)*R}px)`;
-   H.textContent=ok?(($('auto').checked&&t.v!=='yakin')?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
-   if(ok&&!qrOn&&performance.now()>qrPause){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
-  if(qrOn&&!hold)$('hint').textContent=`QR aranıyor… (${qrPass} kare tarandı${qrDet?'':', jsQR'}). Kodu ekranın ortasına getirin.`;
-  if(qrOn)scanQR();
- }
-}
-function drawGuide(){
- const r=$('cam').getBoundingClientRect();ov.width=r.width;ov.height=r.height;const c=ov.getContext('2d');c.clearRect(0,0,ov.width,ov.height);
- const t=tr();if(!t.auto||frozen)return;
- const ref=t.auto==='leaf'?REF.leaf[2]:REF.fruit[4],h=ov.height*.7,wd=h/ref.a,X=ov.width/2,Y0=ov.height*.15;
+function loop(){if(!stream)return;try{loopBody()}catch(e){const m=(e&&e.message)||String(e);if(m!==lastErr){lastErr=m;note('Hata: '+m,8000)}}requestAnimationFrame(loop)}
+function loopBody(){const t=tr(),l=$('lvl');if(frozen)return;
+ const k=tilt(),hold=performance.now()<hintHold,H=hold?{set textContent(v){}}:$('hint');
+ const free=t.v!=='ust'&&t.v!=='yan';
+ if(free){l.classList.add('ok');$('deg').textContent='serbest';H.textContent=VIEW[t.v];$('bub').style.transform='none'}
+ else if(k){const ok=k.e<=S.set.tol;l.classList.toggle('ok',ok);$('deg').textContent=k.e.toFixed(1)+'°';const R=37,cl=v=>Math.max(-1,Math.min(1,v));$('bub').style.transform=`translate(${cl(k.bx*3)*R}px,${cl(k.by*3)*R}px)`;
+  H.textContent=ok?($('auto').checked?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
+  if(ok&&!qrOn&&t.auto&&performance.now()>qrPause){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap()}}else okSince=0}
+ if(qrOn&&!hold)$('hint').textContent=`QR aranıyor… (${qrPass} kare tarandı). Etiketi ekranın ortasına getirin.`;
+ if(qrOn)scanQR()}
+function drawGuide(){const r=$('cam').getBoundingClientRect();ov.width=r.width;ov.height=r.height;const c=ov.getContext('2d');c.clearRect(0,0,ov.width,ov.height);
+ const t=tr();if(!t||!t.auto||frozen)return;
+ const p=t.auto==='leaf'?LEAFP:FRUIT[5].p,a=t.auto==='leaf'?1.9:1.1,h=ov.height*.62,wd=h/a,X=ov.width*.45,Y0=ov.height*.18;
  c.strokeStyle='#ffffffcc';c.lineWidth=2;c.setLineDash([8,6]);c.beginPath();
- ref.p.forEach((w,i)=>{const tt=i/(N-1),y=t.auto==='leaf'?Y0+h-tt*h:Y0+tt*h;i?c.lineTo(X-w*wd/2,y):c.moveTo(X-w*wd/2,y)});
- ref.p.slice().reverse().forEach((w,i)=>{const tt=1-i/(N-1),y=t.auto==='leaf'?Y0+h-tt*h:Y0+tt*h;c.lineTo(X+w*wd/2,y)});c.closePath();c.stroke();
- c.setLineDash([]);c.fillStyle='#fff';c.font='15px system-ui';c.textAlign='center';
- c.fillText(t.auto==='leaf'?'sap aşağıda':'sap yukarıda',X,t.auto==='leaf'?ov.height*.95:ov.height*.1);
-}
+ p.forEach((w,i)=>{const tt=i/(N-1),y=t.auto==='leaf'?Y0+h-tt*h:Y0+tt*h;i?c.lineTo(X-w*wd/2,y):c.moveTo(X-w*wd/2,y)});
+ p.slice().reverse().forEach((w,i)=>{const tt=1-i/(N-1),y=t.auto==='leaf'?Y0+h-tt*h:Y0+tt*h;c.lineTo(X+w*wd/2,y)});c.closePath();c.stroke();
+ c.beginPath();c.arc(ov.width*.82,ov.height*.78,Math.min(ov.width,ov.height)*.06,0,7);c.stroke();c.setLineDash([]);
+ c.fillStyle='#fff';c.font='14px system-ui';c.textAlign='center';c.fillText(t.auto==='leaf'?'sap aşağıda':'sap yukarıda',X,t.auto==='leaf'?ov.height*.95:ov.height*.12);c.fillText('para',ov.width*.82,ov.height*.92)}
 new ResizeObserver(drawGuide).observe($('cam'));
-
-function snap(){
- if(!stream||frozen)return;const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d').drawImage(vid,0,0);
- process(c);
-}
+function snap(){if(!stream||frozen)return;const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d').drawImage(vid,0,0);process(c)}
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};
 function process(c){
  if(window.jsQR){const v=decodeQR(c);if(v){gotQR(v);return}}
- frozen=true;const t=tr();$('still').src=c.toDataURL('image/jpeg',.85);$('still').hidden=false;$('retake').hidden=false;drawGuide();
- if(S.dl)c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(`${$('geno').value}_T${$('rep').value}_${t.id}_${stamp()}.jpg`).replace(/[^\w.\-]+/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/jpeg',.9);
- if(!t.auto){$('res').innerHTML='<div class="res">Fotoğraf alındı. Bu özellik elle skorlanır: yukarıdan kodu seçin.</div>';return}
- const r=analyze(c,t.auto);
+ const t=tr(),p=curP();frozen=true;$('still').src=c.toDataURL('image/jpeg',.85);$('still').hidden=false;$('retake').hidden=false;drawGuide();
+ if(S.set.dl&&p)c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(`P${p.parsel}_${p.cesit}_B${curB()}_${t.id}_${stamp()}.jpg`).replace(/[^\w.\-]+/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/jpeg',.9);
+ if(!t.auto){$('res').innerHTML='<div class="res">Fotoğraf alındı. Bu özellik gözle skorlanır.</div>';return}
+ const r=analyze(c,t.auto,S.set.coin);
  if(r.err){lastRes=null;$('res').innerHTML=`<div class="res">${esc(r.err)}</div>`;return}
- lastRes=Object.assign(r,{t:t.id});$('still').src=r.mask;
- const lbl=c2=>t.opts.find(x=>x.c===c2).l;
- drawTrait();
- $('res').innerHTML=`<div class="res"><div class="row" style="align-items:flex-start"><div class="ref" style="width:96px">${shapeSVG(r.profile,r.aspect,t.auto,'#d7261e')}fotoğraftaki</div><div class="ref hit" style="width:96px">${shapeSVG(REF[t.auto][r.best.c].p,REF[t.auto][r.best.c].a,t.auto,'#1f6b34')}en yakın çizim</div>
- <div style="flex:1 1 160px"><b>Öneri: ${r.best.c} · ${esc(lbl(r.best.c))}</b><div class="mut">boy/en = ${r.aspect.toFixed(2)}</div></div></div>
- ${r.scores.slice(0,3).map(s=>`<div class="prob"><span>${s.c} · ${esc(lbl(s.c))}</span><div class="bar"><span style="width:${(s.pr*100).toFixed(0)}%"></span></div><span>%${(s.pr*100).toFixed(0)}</span></div>`).join('')}
- <div class="row" style="margin-top:8px"><button class="p" id="acc">Öneriyi kaydet</button><span class="mut">Farklıysa yukarıdan doğru kodu seçin.</span></div></div>`;
- $('acc').onclick=()=>{setScore(r.best.c,'oto',r.best.pr);try{const tc=document.createElement('canvas'),s=120/Math.max(c.width,c.height);tc.width=c.width*s;tc.height=c.height*s;tc.getContext('2d').drawImage(c,0,0,tc.width,tc.height);S.thumbs[key()+'|'+t.id]=tc.toDataURL('image/jpeg',.6);save()}catch(e){}};
+ lastRes=Object.assign(r,{kind:t.auto,sug:{}});$('still').src=r.mask;
+ if(t.auto==='leaf'){const q=r.aspect;lastRes.sug.C12=q<S.set.c12a?1:q>S.set.c12b?3:2}else lastRes.sug.C33=r.best.c;
+ drawTrait();showRes();
 }
-function unfreeze(){frozen=false;lastRes=null;$('still').hidden=true;$('retake').hidden=true;drawTrait()}
-const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};
+function showRes(){const r=lastRes,p=curP(),t=tr();if(!r)return;const leaf=r.kind==='leaf';const f2=x=>x==null?'—':x.toFixed(1);
+ const c33=CAT.find(x=>x.no===33),c12=CAT.find(x=>x.no===12),lbl=(cat,c)=>{const o=cat&&cat.dz.find(o=>o.c===c);return o?o.l:''};
+ let h=`<div class="res"><div class="row" style="align-items:flex-start"><div class="ref" style="width:84px">${shapeSVG(r.profile,r.aspect,r.kind,'#d7261e')}fotoğraftaki</div>`;
+ if(!leaf)h+=`<div class="ref hit" style="width:84px">${shapeSVG(FRUIT[r.best.c].p,FRUIT[r.best.c].a,'fruit','#1f6b34')}en yakın çizim</div>`;
+ h+=`<div class="kv" style="flex:1 1 170px">`+(leaf?`<span>C10 uzunluk</span><b>${f2(r.LenMM)} mm</b><span>C11 genişlik</span><b>${f2(r.WidMM)} mm</b><span>Oran</span><b>${r.aspect.toFixed(2)}</b><span>C12 öneri</span><b>${r.sug.C12} · ${esc(lbl(c12,r.sug.C12))}</b>`
+  :`<span>C30 uzunluk</span><b>${f2(r.LenMM)} mm</b><span>C31 çap</span><b>${f2(r.WidMM)} mm</b><span>C32 oran</span><b>${r.aspect.toFixed(2)}</b><span>C33 öneri</span><b>${r.sug.C33} · ${esc(lbl(c33,r.sug.C33))}</b>`)+`</div></div>`;
+ if(!r.coin)h+='<p class="mut">Karede madeni para bulunamadı: mm ölçümü yok (yalnız oran ve şekil). Parayı organa değmeyecek biçimde koyun.</p>';
+ if(!leaf)h+=r.scores.slice(0,3).map(s=>`<div class="prob"><span>${s.c} · ${esc(lbl(c33,s.c))}</span><div class="bar"><span style="width:${(s.pr*100).toFixed(0)}%"></span></div><span>%${(s.pr*100).toFixed(0)}</span></div>`).join('');
+ const nb=p?p.nb||0:0;let tgt=curB();if(!tgt&&nb){for(let i=1;i<=nb;i++){const o=S.pl[pkey(p)+'|'+i]||{};if(o[leaf?'C10':'C30']==null){tgt=i;break}}}
+ h+=`<div class="row" style="margin-top:8px"><button class="p" id="accAll">${r.rec?'Kaydedildi':'Kaydet'}${tgt?' (bitki '+tgt+')':''}</button><span class="mut">Ölçümler bitkiye, ${leaf?'C12':'C33'} önerisi parsel notuna yazılır (parsel notu boşsa). Farklıysa kodu yukarıdan seçin.</span></div></div>`;
+ $('res').innerHTML=h;
+ $('accAll').onclick=()=>{if(r.rec||!p)return;const k=pkey(p);
+  if(tgt){const o=S.pl[k+'|'+tgt]=S.pl[k+'|'+tgt]||{};if(leaf){if(r.LenMM)o.C10=+r.LenMM.toFixed(1);if(r.WidMM)o.C11=+r.WidMM.toFixed(1)}else{if(r.LenMM)o.C30=+r.LenMM.toFixed(1);if(r.WidMM)o.C31=+r.WidMM.toFixed(1);o.C32=+r.aspect.toFixed(2)}}
+  const pn=S.pn[k]=S.pn[k]||{},cid=leaf?'C12':'C33';if(pn[cid]==null){pn[cid]=r.sug[cid];(S.auto=S.auto||{})[k+'|0|'+cid]=1}
+  const d=new Date(),pd=n=>String(n).padStart(2,'0'),rec={k,yil:p.yil,lok:p.lok,tek:p.tek,parsel:p.parsel,cesit:p.cesit,bitki:tgt||'',t:r.kind,Ozellik:cid,zaman:`${d.getFullYear()}-${pd(d.getMonth()+1)}-${pd(d.getDate())} ${pd(d.getHours())}:${pd(d.getMinutes())}`,UzunlukMM:r.LenMM?+r.LenMM.toFixed(1):'',GenislikMM:r.WidMM?+r.WidMM.toFixed(1):'',Oneri:r.sug[cid],Guven:r.best?+r.best.pr.toFixed(3):'',Kod:pn[cid]};
+  FEATS.forEach(f=>rec[f]=+r.feat[f].toFixed(4));S.shapes.push(rec);r.rec=rec;save();drawTrait();showRes()}}
+const FEATS=['BoyEn','MaxGenKonum','G10','G25','G50','G75','G90','Doluluk'];
+function unfreeze(){frozen=false;lastRes=null;$('still').hidden=true;$('retake').hidden=true;$('res').innerHTML='';drawTrait()}
 
-// ---------- QR ----------
-function gotQR(v){if(/^(https?:|www\.)/i.test(v.trim())){qrOn=false;qrLbl();qrPause=performance.now()+4000;note('Bu QR bir internet adresi içeriyor ('+v.slice(0,40)+'), parsel etiketi değil. Etiketleri Ayarlar sekmesinden oluşturun.',7000);return}
- qrOn=false;qrPause=performance.now()+4000;okSince=0;qrLbl();const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
- let yeni=false;if(gn&&!S.genos.includes(gn)){S.genos.push(gn);save();fillSel();yeni=true}if(gn)$('geno').value=gn;if(rp&&+rp>=1&&+rp<=S.nrep)$('rep').value=rp;unfreeze();
- try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
- const okMsg=`<div class="res" style="border:2px solid var(--g)"><b>QR okundu:</b> ${esc(v)}<br>Genotip: <b>${esc($('geno').value)}</b> · Tekerrür: <b>${esc($('rep').value)}</b>${yeni?'<br><span class="mut">Bu genotip listede yoktu, eklendi.</span>':''}${rp&&!(+rp>=1&&+rp<=S.nrep)?'<br><span class="mut">Tekerrür '+esc(rp)+' geçersiz, değiştirilmedi.</span>':''}</div>`;
- note('QR okundu: '+v,4000);$('res').innerHTML=okMsg;}
-// Yerleşik okuyucu (Android Chrome) yoksa uygulamayla gelen jsQR kullanılır (iPhone, iPad, diğerleri)
+// ===== QR =====
 const qc=document.createElement('canvas'),qx=qc.getContext('2d',{willReadFrequently:true});
-let qrPass=0;
-function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!window.jsQR)return null;
- const opt={inversionAttempts:'attemptBoth'};
- // 1) bütün kare, küçültülmüş  2) ortadaki bölge, tam çözünürlükte (küçük/uzak kodlar için)
- const w=Math.min(800,sw),h=Math.round(sh*w/sw);qc.width=w;qc.height=h;qx.drawImage(src,0,0,w,h);
- let r=jsQR(qx.getImageData(0,0,w,h).data,w,h,opt);if(r)return r.data;
- // küçültülmüş + yumuşatılmış kare (ekran/baskı hare desenine karşı)
- const w2=Math.min(360,sw),h2=Math.round(sh*w2/sw);qc.width=w2;qc.height=h2;qx.imageSmoothingQuality='high';qx.filter='blur(1px)';qx.drawImage(src,0,0,w2,h2);qx.filter='none';
- r=jsQR(qx.getImageData(0,0,w2,h2).data,w2,h2,opt);if(r)return r.data;
- const cs=Math.min(sw,sh,900),cx0=(sw-cs)/2,cy0=(sh-cs)/2;qc.width=cs;qc.height=cs;qx.drawImage(src,cx0,cy0,cs,cs,0,0,cs,cs);
- r=jsQR(qx.getImageData(0,0,cs,cs).data,cs,cs,opt);return r?r.data:null}
+function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!window.jsQR)return null;const opt={inversionAttempts:'attemptBoth'};
+ const w=Math.min(800,sw),h=Math.round(sh*w/sw);qc.width=w;qc.height=h;qx.drawImage(src,0,0,w,h);let r=jsQR(qx.getImageData(0,0,w,h).data,w,h,opt);if(r)return r.data;
+ const w2=Math.min(360,sw),h2=Math.round(sh*w2/sw);qc.width=w2;qc.height=h2;qx.imageSmoothingQuality='high';qx.filter='blur(1px)';qx.drawImage(src,0,0,w2,h2);qx.filter='none';r=jsQR(qx.getImageData(0,0,w2,h2).data,w2,h2,opt);if(r)return r.data;
+ const cs=Math.min(sw,sh,900);qc.width=cs;qc.height=cs;qx.drawImage(src,(sw-cs)/2,(sh-cs)/2,cs,cs,0,0,cs,cs);r=jsQR(qx.getImageData(0,0,cs,cs).data,cs,cs,opt);return r?r.data:null}
 window.DUS.decodeQR=decodeQR;
 let qrErr=0;
 function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;qrPass++;
  if(qrDet){qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});return}
- let v=null;try{v=decodeQR(vid)}catch(e){qrErr++;if(qrErr===1||qrErr%20===0)note('QR çözücü hatası ('+qrErr+'): '+((e&&e.message)||e),3000)}
- if(v)gotQR(v)}
+ let v=null;try{v=decodeQR(vid)}catch(e){qrErr++;if(qrErr===1||qrErr%20===0)note('QR çözücü hatası: '+((e&&e.message)||e),3000)}if(v)gotQR(v)}
 const qrLbl=()=>document.querySelectorAll('.qrb').forEach(b=>{b.textContent=qrOn?'QR aranıyor… (durdur)':'QR oku';b.classList.toggle('r',qrOn)});
+function gotQR(v){qrOn=false;qrLbl();qrPause=performance.now()+4000;okSince=0;
+ if(/^(https?:|www\.)/i.test(v.trim())){note('Bu QR bir internet adresi içeriyor, parsel etiketi değil.',6000);return}
+ const a=v.split(/[|;]/).map(s=>s.trim());let i=-1;
+ if(/^\d+$/.test(a[0]))i=S.parcels.findIndex(p=>String(p.parsel)===a[0]&&(!a[1]||p.cesit===a[1]));
+ if(i<0)i=S.parcels.findIndex(p=>p.cesit===a[0]&&(!a[1]||String(p.tek)===a[1]));
+ if(i<0){note('QR okundu ('+v+') ama bu planda karşılığı yok.',7000);return}
+ $('parsel').value=i;fillB();$('bitki').value=0;unfreeze();try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+ const p=S.parcels[i];note('QR okundu: parsel '+p.parsel+' · '+p.cesit+' · T'+p.tek,4000);
+ $('res').innerHTML=`<div class="res" style="border:2px solid var(--g)"><b>QR okundu:</b> ${esc(v)}<br>Parsel <b>${esc(p.parsel)}</b> · ${esc(p.cesit)} · T${esc(p.tek)}</div>`}
 $('qr').onclick=$('qr2').onclick=()=>{
  if(!stream){note('Önce "Kamerayı ve su terazisini başlat" düğmesine dokunun.');$('cam').scrollIntoView({block:'center'});return}
  if(!qrDet&&'BarcodeDetector' in window){try{qrDet=new BarcodeDetector({formats:['qr_code']})}catch(e){qrDet=null}}
- if(!qrDet&&!window.jsQR){note('QR okuyucu dosyası (jsQR.js) yüklenemedi. GitHub deposunda jsQR.js olduğundan emin olun.',8000);return}
- if(frozen)unfreeze();qrOn=!qrOn;qrPass=0;qrLbl();
- if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.'};
+ if(!qrDet&&!window.jsQR){note('QR okuyucu dosyası (jsQR.js) yüklenemedi.',8000);return}
+ if(frozen)unfreeze();qrOn=!qrOn;qrPass=0;qrLbl()};
 
-// ---------- olaylar ----------
+// ===== Olaylar =====
 $('start').onclick=startCam;$('snap').onclick=()=>{if(frozen)unfreeze();else snap()};$('retake').onclick=unfreeze;
 $('filebtn').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);$('cmsg').hidden=true;process(c);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
 $('trait').onchange=e=>{ti=+e.target.value;unfreeze()};
-$('prev').onclick=()=>{ti=(ti+TRAITS.length-1)%TRAITS.length;unfreeze()};$('next').onclick=()=>{ti=(ti+1)%TRAITS.length;unfreeze()};
-$('geno').onchange=$('rep').onchange=unfreeze;
-$('codes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=+b.dataset.c,auto=lastRes&&lastRes.t===tr().id;setScore(c,auto&&lastRes.best.c===c?'oto':'el',auto&&lastRes.best.c===c?lastRes.best.pr:null)};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['cek','tab','ayr'].forEach(s=>$(s).hidden=s!==b.dataset.tab);if(b.dataset.tab==='tab')drawTable();if(b.dataset.tab==='ayr')drawSet();drawGuide()});
+const step=d=>{const only=$('onlyFoto').checked;do{ti=(ti+d+CAT.length)%CAT.length}while(only&&!CAT[ti].auto);unfreeze()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('onlyFoto').onchange=()=>{fillTraits();unfreeze()};
+$('parsel').onchange=()=>{fillB();unfreeze()};$('bitki').onchange=unfreeze;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['cek','tab','plan','ayr'].forEach(s=>$(s).hidden=s!==b.dataset.tab);if(b.dataset.tab==='tab')drawTable();if(b.dataset.tab==='ayr')drawSet();drawGuide()});
 
-// ---------- çizelge ----------
-function mode(arr){const c={};arr.forEach(v=>c[v]=(c[v]||0)+1);let b=null,n=0;for(const k in c)if(c[k]>n){n=c[k];b=+k}return {v:b,dif:Object.keys(c).length>1}}
-function rows(){const out=[];S.genos.forEach(gn=>{for(let r=1;r<=S.nrep;r++)out.push({g:gn,r,d:S.data[gn+'|'+r]||{}})});return out}
-function drawTable(){$('shn').textContent='Kayıtlı şekil ölçümü: '+S.shapes.length+' (yaprak '+S.shapes.filter(x=>x.t==='LS').length+', meyve '+S.shapes.filter(x=>x.t==='FrS').length+').';
- const gv=$('tv').value==='g';let h='<table><thead><tr><th>Genotip</th>'+(gv?'':'<th>T</th>')+TRAITS.map(t=>`<th title="${esc(t.n)}">${t.id}</th>`).join('')+'</tr></thead><tbody>';
- if(gv)S.genos.forEach(gn=>{h+=`<tr><td>${esc(gn)}</td>`+TRAITS.map(t=>{const v=[];for(let r=1;r<=S.nrep;r++){const x=(S.data[gn+'|'+r]||{})[t.id];if(x)v.push(x.c)}if(!v.length)return '<td></td>';const m=mode(v);return `<td class="${m.dif?'d':''}" title="${v.join(', ')}">${m.v}</td>`}).join('')+'</tr>'});
- else rows().forEach(R=>{h+=`<tr><td>${esc(R.g)}</td><td>${R.r}</td>`+TRAITS.map(t=>{const x=R.d[t.id];return `<td class="c ${x&&x.src==='oto'?'a':''}" data-k="${esc(R.g+'|'+R.r)}" data-t="${t.id}">${x?x.c:''}</td>`}).join('')+'</tr>'});
- $('tw').innerHTML=h+'</tbody></table>';
-}
+// ===== Çizelge =====
+function usedCols(rows){const s=new Set();rows.forEach(o=>Object.keys(o||{}).forEach(k=>s.add(k)));return CAT.filter(t=>s.has(t.id)).map(t=>t.id)}
+function drawTable(){const v=$('tv').value;let h='';
+ const np=S.parcels.length,nb=S.parcels.reduce((a,p)=>a+(p.nb||0),0);
+ $('tsum').textContent=`Plan: ${S.ces.length} çeşit · ${np} parsel · ${nb} bitki · ${S.shapes.length} şekil ölçümü${S.demo?' · (örnek plan: Plan sekmesinden kendi planınızı yükleyin)':''}`;
+ if(v==='p'){const cols=usedCols(S.parcels.map(p=>S.pn[pkey(p)]));h='<table><thead><tr><th>ParselNo</th><th>Çeşit</th><th>T</th>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+
+  S.parcels.map(p=>{const o=S.pn[pkey(p)]||{};return `<tr><td>${esc(p.parsel)}</td><td>${esc(p.cesit)}</td><td>${p.tek}</td>`+cols.map(c=>`<td class="${S.auto&&S.auto[pkey(p)+'|0|'+c]?'a':''}">${o[c]!=null?esc(o[c]):''}</td>`).join('')+'</tr>'}).join('')+'</tbody></table>'}
+ if(v==='b'){const rows=[];S.parcels.forEach(p=>{for(let i=1;i<=(p.nb||0);i++){const o=S.pl[pkey(p)+'|'+i];if(o&&Object.keys(o).length)rows.push([p,i,o])}});const cols=usedCols(rows.map(r=>r[2]));
+  h='<table><thead><tr><th>ParselNo</th><th>Çeşit</th><th>Bitki</th>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.map(([p,i,o])=>`<tr><td>${esc(p.parsel)}</td><td>${esc(p.cesit)}</td><td>${i}</td>`+cols.map(c=>`<td>${o[c]!=null?esc(o[c]):''}</td>`).join('')+'</tr>').join('')+'</tbody></table>'}
+ if(v==='t')h='<table><thead><tr><th>ParselNo</th><th>Çeşit</th><th>T</th><th>İncelenen</th><th>Tip dışı</th><th>Özellik</th></tr></thead><tbody>'+S.parcels.map(p=>{const o=S.td[pkey(p)]||{};return `<tr><td>${esc(p.parsel)}</td><td>${esc(p.cesit)}</td><td>${p.tek}</td><td>${o.inc??''}</td><td>${o.tip??''}</td><td>${esc(o.oz||'')}</td></tr>`}).join('')+'</tbody></table>';
+ if(v==='s')h='<table><thead><tr><th>ParselNo</th><th>Çeşit</th><th>Bitki</th><th>Organ</th><th>Uzunluk mm</th><th>Genişlik mm</th><th>Boy/En</th><th>Öneri</th><th>Kod</th></tr></thead><tbody>'+S.shapes.map(x=>`<tr><td>${esc(x.parsel)}</td><td>${esc(x.cesit)}</td><td>${esc(x.bitki)}</td><td>${x.t==='leaf'?'yaprak':'meyve'}</td><td>${esc(x.UzunlukMM)}</td><td>${esc(x.GenislikMM)}</td><td>${esc(x.BoyEn)}</td><td>${esc(x.Ozellik)}=${esc(x.Oneri)}</td><td>${esc(x.Kod)}</td></tr>`).join('')+'</tbody></table>';
+ $('tw').innerHTML=h}
 $('tv').onchange=drawTable;
-$('tw').onclick=e=>{const td=e.target.closest('td.c');if(!td)return;const t=TRAITS.find(x=>x.id===td.dataset.t),k=td.dataset.k,th=S.thumbs[k+'|'+t.id];
- $('dlgb').innerHTML=`<h2>${esc(k.replace('|',' / T'))}</h2><p>${esc(t.n)}</p>${th?`<img src="${th}" alt="" style="max-width:120px;border-radius:8px">`:''}<div class="codes">${t.opts.map(op=>`<button data-c="${op.c}">${op.c} · ${esc(op.l)}</button>`).join('')}<button data-c="">Sil</button></div>`;
- $('dlgb').querySelector('.codes').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.data[k]=S.data[k]||{};if(b.dataset.c==='')delete S.data[k][t.id];else S.data[k][t.id]={c:+b.dataset.c,src:'el',conf:null};save();$('dlg').close();drawTable()};
- $('dlg').showModal()};
-$('dlgx').onclick=()=>$('dlg').close();
-function dl(name,text,type){const b=new Blob(['﻿'+text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-const q=v=>/[",;\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;
-const fn=s=>(S.trial||'DUS').replace(/[^\w\-]+/g,'_');
-$('csv').onclick=()=>{const gv=$('tv').value==='g';let L=[];
- if(gv){L.push(['Genotip',...TRAITS.map(t=>t.id)].join(','));S.genos.forEach(gn=>L.push([q(gn),...TRAITS.map(t=>{const v=[];for(let r=1;r<=S.nrep;r++){const x=(S.data[gn+'|'+r]||{})[t.id];if(x)v.push(x.c)}return v.length?mode(v).v:''})].join(',')))}
- else{L.push(['Genotip','Tekerrur',...TRAITS.map(t=>t.id)].join(','));rows().forEach(R=>L.push([q(R.g),R.r,...TRAITS.map(t=>R.d[t.id]?R.d[t.id].c:'')].join(',')))}
- dl(fn()+(gv?'_genotip_ozeti':'_tekerrur')+'.csv',L.join('\r\n'),'text/csv')};
-$('csvsh').onclick=()=>{const L=['Genotip,Tekerrur,Ozellik,Olcum_no,Zaman,'+FEATS.join(',')+',Oneri,Guven,Kod'],cnt={};
- S.shapes.filter(x=>S.genos.includes(x.g)).forEach(x=>{const k=x.g+'|'+x.r+'|'+x.t;cnt[k]=(cnt[k]||0)+1;L.push([q(x.g),x.r,x.t,cnt[k],x.zaman,...FEATS.map(f=>x[f]),x.Oneri,x.Guven,x.Kod].join(','))});
- dl(fn()+'_sekil_olcumleri.csv',L.join('\r\n'),'text/csv')};
-$('csvdef').onclick=()=>{const L=['Kisaltma,Ozellik,Cekim,Kod,Anlam'];TRAITS.forEach(t=>t.opts.forEach(op=>L.push([t.id,q(t.n),t.v,op.c,q(op.l)].join(','))));dl('DUS_biber_ozellik_tanimlari.csv',L.join('\r\n'),'text/csv')};
-$('json').onclick=()=>dl(fn()+'_yedek.json',JSON.stringify(S),'application/json');
+
+// ===== Excel (SheetJS) =====
+const SH={ces:'Cesitler',oz:'Ozellikler',pn:'Parsel_Notlari',pl:'Bitki_Olcumleri',td:'Tip_Disi',sk:'Sekil_Olcumleri'};
+function isEx(r){return Object.values(r).some(v=>typeof v==='string'&&/ÖRNEK/i.test(v))}
+function readPlan(buf){
+ const wb=XLSX.read(buf,{type:'array'}),get=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:null,blankrows:false}).filter(r=>!isEx(r)&&Object.values(r).some(v=>v!=null&&v!=='')):[];
+ const oz=get(SH.oz),ces=get(SH.ces),pn=get(SH.pn),pl=get(SH.pl),td=get(SH.td);
+ if(!pn.length&&!pl.length)throw new Error('Parsel_Notlari ya da Bitki_Olcumleri sayfası bulunamadı ya da boş.');
+ let cat=null;
+ if(oz.length){cat=oz.filter(r=>r.UPOV_No!=null).map(r=>{const no=+r.UPOV_No,base=TG76.find(x=>x[0]===no);
+  const kod=String(r['Kodlar (kod=anlam; ...)']||'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(\d+)\s*[=:]\s*(.*)$/);return m?[+m[1],m[2].trim()]:null}).filter(Boolean);
+  return [no,String(r['Ozellik (TTSM Türkçe)']||r['Ozellik (Türkçe)']||r['Ozellik (TTSM formundaki adı)']||(base?base[1]:'C'+no)).trim(),String(r['Characteristic (TG/76/9, English)']||(base?base[2]:'')).trim(),String(r.Tur||(base?base[3]:'QN')).trim(),String(r.Yontem||(base?base[4]:'VG')).trim(),r['Yildiz (*)']?1:(base?base[5]:0),kod.length?kod:(base?base[6]:[])]})}
+ const parcels=[],seen={},PN={},PL={},TD={};
+ const addP=r=>{const yil=r.Yil??'',lok=r.Lokasyon??'',parsel=r.ParselNo??((r.Tekerrur??'')+'-'+(r.CesitKodu??''));const k=yil+'|'+lok+'|'+parsel;
+  if(!seen[k]){seen[k]={yil,lok,tek:r.Tekerrur??'',parsel,cesit:String(r.CesitKodu??''),nb:0};parcels.push(seen[k])}return k};
+ const cv=(r,o)=>{for(const c in r)if(/^C\d+$/.test(c)&&r[c]!=null&&r[c]!=='')o[c]=r[c]};
+ const okR=r=>r.CesitKodu!=null||r.ParselNo!=null;
+ pn.filter(okR).forEach(r=>{const k=addP(r);cv(r,PN[k]=PN[k]||{})});
+ pl.filter(okR).forEach(r=>{const k=addP(r),b=+r.BitkiNo||0;if(b>seen[k].nb)seen[k].nb=b;if(b){const o=PL[k+'|'+b]=PL[k+'|'+b]||{};cv(r,o)}});
+ td.filter(okR).forEach(r=>{const k=addP(r);TD[k]={inc:r.Incelenen_bitki,tip:r.Tip_disi_bitki,oz:r['Tip disi ozellik(ler) (UPOV No)']||''}});
+ parcels.sort((a,b)=>(String(a.yil)+String(a.lok)).localeCompare(String(b.yil)+String(b.lok))||(+a.parsel-+b.parsel));
+ if(cat&&!cat.length)cat=null;
+ return {cat,ces:ces.map(r=>({kod:r.CesitKodu,durum:r.Durum,tip:r['Tip / Grup'],yillar:r.Yillar,not:r.Not})).filter(c=>c.kod),parcels,PN,PL,TD,nc:pn.length,np:pl.length}}
+$('xlsInB').onclick=()=>{if(!window.XLSX){alertBox('Excel okuyucu (xlsx.full.min.js) yüklenemedi.');return}$('xlsIn').click()};
+function alertBox(m){$('planInfo').hidden=false;$('planInfo').textContent=m}
+$('xlsIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.arrayBuffer().then(b=>{try{const r=readPlan(new Uint8Array(b));
+ S.cat=r.cat;CAT=mkCat(S.cat||TG76);S.ces=r.ces.length?r.ces:[...new Set(r.parcels.map(p=>p.cesit))].map(k=>({kod:k}));S.parcels=r.parcels;S.pn=r.PN;S.pl=r.PL;S.td=r.TD;S.shapes=[];S.auto={};S.demo=false;S.trial=f.name.replace(/\.xlsx?$/i,'');S.catSrc=r.cat?'plan dosyası (Ozellikler)':'TG/76/9 + TTSM 2026';ti=0;save();fillSel();drawTrait();
+ const nbs=S.parcels.reduce((a,p)=>a+p.nb,0);$('planInfo').hidden=false;$('planInfo').innerHTML=`<b>${esc(f.name)}</b> yüklendi: ${S.ces.length} çeşit · ${S.parcels.length} parsel · ${nbs} bitki satırı · ${CAT.length} özellik (${esc(S.catSrc)}). Önceden dolu ${Object.keys(r.PN).length} parsel ve ${Object.keys(r.PL).length} bitki kaydı alındı.`}
+ catch(er){alertBox('Dosya okunamadı: '+er.message)}});e.target.value=''};
+function buildWorkbook(){
+ const wb=XLSX.utils.book_new(),C=CAT.map(t=>t.id);
+ const ok=[['DUS Saha '+SURUM+' çıktısı · '+new Date().toLocaleString('tr-TR')],['Biçim: Sancak FYD (DUS) veri paketi (Biber_DUS_Sancak_veri_sablonu.xlsx ile aynı sayfa ve sütunlar).'],['Özellik listesi: '+S.catSrc]];
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ok),'Okubeni');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S.ces.map(c=>({CesitKodu:c.kod,Durum:c.durum||'','Tip / Grup':c.tip||'',Yillar:c.yillar||'',Not:c.not||''})),{header:['CesitKodu','Durum','Tip / Grup','Yillar','Not']}),SH.ces);
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(CAT.map(t=>({UPOV_No:t.no,Sutun:t.id,'Ozellik (TTSM Türkçe)':t.tr,'Characteristic (TG/76/9, English)':t.en,Tur:t.tur,Yontem:t.yon,'Yildiz (*)':t.ast?'*':'',Birim:[10,11,30,31].includes(t.no)?'mm':'','Kodlar (kod=anlam; ...)':t.dz.map(o=>o.c+'='+o.l).join('; '),Not:''}))),SH.oz);
+ const base=p=>({Yil:p.yil,Lokasyon:p.lok,Tekerrur:p.tek,ParselNo:p.parsel,CesitKodu:p.cesit});
+ const H1=['Yil','Lokasyon','Tekerrur','ParselNo','CesitKodu'];
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S.parcels.map(p=>Object.assign(base(p),S.pn[pkey(p)]||{})),{header:H1.concat(C,['Not'])}),SH.pn);
+ const pr=[];S.parcels.forEach(p=>{for(let i=1;i<=(p.nb||0);i++)pr.push(Object.assign(base(p),{BitkiNo:i},S.pl[pkey(p)+'|'+i]||{}))});
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(pr,{header:H1.concat(['BitkiNo'],C,['Not'])}),SH.pl);
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S.parcels.map(p=>{const o=S.td[pkey(p)]||{};return Object.assign(base(p),{Incelenen_bitki:o.inc??null,Tip_disi_bitki:o.tip??null,'Tip disi ozellik(ler) (UPOV No)':o.oz||'',Not:''})}),{header:H1.concat(['Incelenen_bitki','Tip_disi_bitki','Tip disi ozellik(ler) (UPOV No)','Not'])}),SH.td);
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S.shapes.map((x,i)=>{const o={Yil:x.yil,Lokasyon:x.lok,Tekerrur:x.tek,ParselNo:x.parsel,CesitKodu:x.cesit,BitkiNo:x.bitki,Organ:x.t==='leaf'?'yaprak':'meyve',Ozellik:x.Ozellik,Olcum_no:i+1,Zaman:x.zaman,UzunlukMM:x.UzunlukMM,GenislikMM:x.GenislikMM};FEATS.forEach(f=>o[f]=x[f]);o.Oneri=x.Oneri;o.Guven=x.Guven;o.Kod=x.Kod;return o}),{header:['Yil','Lokasyon','Tekerrur','ParselNo','CesitKodu','BitkiNo','Organ','Ozellik','Olcum_no','Zaman','UzunlukMM','GenislikMM'].concat(FEATS,['Oneri','Guven','Kod'])}),SH.sk);
+ return wb}
+window.DUS.buildWorkbook=buildWorkbook;window.DUS.readPlan=readPlan;
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const fn=()=>(S.trial||'FYD').replace(/[^\w\-]+/g,'_');
+$('xls').onclick=()=>{if(!window.XLSX){$('tsum').textContent='Excel yazıcı (xlsx.full.min.js) yüklenemedi.';return}const out=XLSX.write(buildWorkbook(),{bookType:'xlsx',type:'array'});dl(fn()+'_DUS_Saha_'+stamp()+'.xlsx',new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))};
+$('json').onclick=()=>dl(fn()+'_yedek.json',new Blob([JSON.stringify(S)],{type:'application/json'}));
 $('impb').onclick=()=>$('imp').click();
-$('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const s=JSON.parse(t.replace(/^﻿/,''));if(s&&s.data){S=Object.assign(S,s);save();fillSel();drawTable();drawTrait()}}catch(er){}})};
+$('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const s=JSON.parse(t);if(s&&s.parcels){S=Object.assign(JSON.parse(JSON.stringify(DEF)),s);CAT=mkCat(S.cat||TG76);save();fillSel();drawTable();drawTrait()}}catch(er){}});e.target.value=''};
+$('tw').onclick=()=>{};$('dlgx').onclick=()=>$('dlg').close();
 
-// ---------- ayarlar ----------
-function drawSet(){$('trial').value=S.trial;$('glist').value=S.genos.join('\n');$('nrep').value=S.nrep;$('tol').value=S.tol;$('dl').checked=S.dl}
-$('save').onclick=()=>{S.trial=$('trial').value.trim()||'DUS';S.genos=$('glist').value.split('\n').map(s=>s.trim()).filter(Boolean);S.nrep=Math.max(1,Math.min(10,+$('nrep').value||3));S.tol=Math.max(1,+$('tol').value||3);S.dl=$('dl').checked;save();fillSel();drawTrait();$('save').textContent='Kaydedildi';setTimeout(()=>$('save').textContent='Kaydet',1500)};
-let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='Emin misiniz? Tekrar dokunun';setTimeout(()=>{wipeArm=false;$('wipe').textContent='Tüm skorları sil'},4000);return}S.data={};S.thumbs={};S.shapes=[];save();wipeArm=false;$('wipe').textContent='Silindi'};
-
-fillSel();drawTrait();
-
-// ---------- QR etiketleri ----------
+// ===== Plan sekmesi =====
+$('pYil').value=new Date().getFullYear();
+$('pMake').onclick=()=>{const L=$('pCes').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length){alertBox('Çeşit kodu girin.');return}
+ makePlan(L,+$('pYil').value||'',$('pLok').value.trim(),Math.max(1,+$('pTek').value||1),Math.max(1,+$('pNb').value||10));S.trial='FYD_'+($('pYil').value||'')+'_'+($('pLok').value||'');save();fillSel();drawTrait();alertBox(`Plan oluşturuldu: ${S.ces.length} çeşit · ${S.parcels.length} parsel.`)};
 function qrSVG(txt){const q=qrcode(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}
-$('etkb').onclick=()=>{
- if(!window.qrcode){$('etk').innerHTML='<p>QR üretici (qrcode.js) yüklenemedi.</p>';return}
- qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
- const L=[];S.genos.forEach(gn=>{if($('etkt').value==='g')L.push([gn,gn,'']);else for(let r=1;r<=S.nrep;r++)L.push([gn+'|'+r,gn,'T'+r])});
- $('etk').innerHTML=L.map(([t,gn,r])=>`<div>${qrSVG(t)}<b>${esc(gn)}</b>${r?`<span>${esc(r)}</span>`:''}</div>`).join('');
- $('etkp').textContent='Yazdır ('+L.length+' etiket)'};
+$('etkb').onclick=()=>{if(!window.qrcode){$('etk').innerHTML='<p>QR üretici yüklenemedi.</p>';return}qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+ $('etk').innerHTML=S.parcels.map(p=>`<div>${qrSVG(p.parsel+'|'+p.cesit+'|'+p.tek)}<b>${esc(p.parsel)} · ${esc(p.cesit)}</b><span>T${esc(p.tek)}${p.yil?' · '+esc(p.yil):''}${p.lok?' · '+esc(p.lok):''}</span></div>`).join('');$('etkp').textContent='Yazdır ('+S.parcels.length+' etiket)'};
 $('etkp').onclick=()=>{if(!$('etk').children.length)$('etkb').click();try{window.print()}catch(e){}};
-window.DUS.qrSVG=qrSVG;
 
-// ---------- çevrimdışı çalışma ----------
-const SURUM='1.8 · 15.12.2026';
-$('surum').textContent=SURUM;
-const qrDurum=()=>{$('qrd').textContent='BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ (jsQR.js eksik)')};
+// ===== Ayarlar =====
+function drawSet(){$('tol').value=S.set.tol;$('coin').value=S.set.coin;$('c12a').value=S.set.c12a;$('c12b').value=S.set.c12b;$('dl').checked=S.set.dl;qrDurum()}
+$('save').onclick=()=>{S.set.tol=Math.max(1,+$('tol').value||3);S.set.coin=+$('coin').value||26.15;S.set.c12a=+$('c12a').value||1.6;S.set.c12b=+$('c12b').value||2.2;S.set.dl=$('dl').checked;save();drawTrait();$('save').textContent='Kaydedildi';setTimeout(()=>$('save').textContent='Kaydet',1500)};
+let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='Emin misiniz? Tekrar dokunun';setTimeout(()=>{wipeArm=false;$('wipe').textContent='Tüm kayıtları sil'},4000);return}
+ S=JSON.parse(JSON.stringify(DEF));CAT=mkCat(TG76);demoPlan();save();fillSel();drawTrait();wipeArm=false;$('wipe').textContent='Silindi'};
+const SURUM='1.9 · 15.12.2026';$('surum').textContent=SURUM;
+const qrDurum=()=>{$('qrd').textContent=('BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ'))+' · Excel: '+(window.XLSX?'hazır':'YÜKLENEMEDİ')};
 addEventListener('load',qrDurum);
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
- navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır. Uygulama internetsiz de açılır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
- const hadCtl=!!navigator.serviceWorker.controller;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)$('offl').textContent='Yeni sürüm yüklendi. Uygulamayı bir kez kapatıp açın.'});
-}else $('offl').textContent='Çevrimdışı çalışma yalnızca HTTPS adresinde (GitHub Pages) etkin.';
-$('upd').onclick=async()=>{
- if(!navigator.onLine){$('offl').textContent='İnternet yok, güncelleme denetlenemedi.';return}
- $('upd').textContent='Denetleniyor…';
- try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}
- // sayfayı sunucudan yeniden yükle; yeni sürüm varsa onunla açılır
- setTimeout(()=>location.reload(),1200)};
+ navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
+ const hadCtl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)$('offl').textContent='Yeni sürüm yüklendi. Uygulamayı bir kez kapatıp açın.'});
+}else $('offl').textContent='Çevrimdışı çalışma yalnızca HTTPS adresinde etkin.';
+$('upd').onclick=async()=>{if(!navigator.onLine){$('offl').textContent='İnternet yok.';return}$('upd').textContent='Denetleniyor…';try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}setTimeout(()=>location.reload(),1200)};
+
+demoPlan();ti=CAT.findIndex(t=>t.no===33);fillSel();drawTrait();
 }
 </script>
 </body>
