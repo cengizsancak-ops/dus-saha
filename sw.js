@@ -1,8 +1,8 @@
-// DUS Saha çevrimdışı önbelleği (sürüm 1.6)
+// DUS Saha çevrimdışı önbelleği (sürüm 1.7)
 // Sayfa: internet varsa her açılışta sunucudan en yenisi alınır, yoksa kayıtlı kopya açılır.
 // Diğer dosyalar (QR okuyucu, simgeler): kayıtlı kopya, arka planda yenilenir.
-const CACHE = 'dus-saha-v1.6';
-const FILES = ['./', './index.html', './jsQR.js', './manifest.webmanifest',
+const CACHE = 'dus-saha-v1.7';
+const FILES = ['./', './index.html', './jsQR.js', './qrcode.js', './manifest.webmanifest',
                './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

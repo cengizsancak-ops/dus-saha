@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#1f6b34">
 <script src="jsQR.js" defer></script>
+<script src="qrcode.js" defer></script>
 <meta name="claude:search" content="Tablet için arazi uygulaması: su terazili kamera ön izlemesiyle bitki organlarını doğru açıdan fotoğraflar, yaprak ve meyve şeklini referans çizimlerle karşılaştırıp DUS skorunu önerir ve çizelgeye işler. Çizelge CSV olarak dışa aktarılır.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f7f4,#101410);--card:light-dark(#fff,#1a211a);--ink:light-dark(#14201a,#e8efe8);--mut:light-dark(#5b6b60,#9aab9e);--g:#1f6b34;--gl:light-dark(#e3efe5,#1e3324);--r:#d7261e;--line:light-dark(#d6ddd6,#2d3a2f)}
@@ -36,6 +37,7 @@ h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 8px}
 <body>
 <style>
 header{background:var(--g);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+@media(max-width:820px){header{position:static}}
 header nav{display:flex;gap:6px;margin-left:auto}
 header nav button{background:transparent;color:#fff;border-color:#ffffff55}
 header nav button[aria-selected=true]{background:#fff;color:var(--g)}
@@ -87,7 +89,7 @@ section[hidden]{display:none}
     <div class="row">
      <label>Genotip <select id="geno"></select></label>
      <label>Tekerrür <select id="rep"></select></label>
-     <button id="qr">QR oku</button>
+     <button id="qr" class="qrb">QR oku</button>
     </div>
     <div class="row" style="margin-top:8px">
      <label style="flex:1 1 260px">Özellik <select id="trait" style="width:100%"></select></label>
@@ -108,6 +110,7 @@ section[hidden]{display:none}
    <div class="shut">
     <button class="p big" id="snap">Çek</button>
     <label class="row"><input type="checkbox" id="auto" checked> Açı tutunca otomatik çek</label>
+    <button id="qr2" class="qrb">QR oku</button>
     <label><button id="filebtn" type="button">Dosyadan fotoğraf</button><input type="file" id="file" accept="image/*" hidden></label>
     <button id="retake" hidden>Ön izlemeye dön</button>
    </div>
@@ -150,7 +153,7 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
 </section>
 
 <section id="ayr" hidden>
- <div class="card" style="max-width:760px">
+ <div class="card noprint" style="max-width:760px">
   <h2>Deneme</h2>
   <label>Deneme adı <input type="text" id="trial" style="width:100%"></label>
   <p><label>Genotipler (her satıra bir tane)<br><textarea id="glist" rows="10" style="width:100%"></textarea></label></p>
@@ -171,6 +174,21 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
    <li><b>Yakın</b> (çiçek, boğum, kaliks): açı şartı yok, fotoğraf kayıt için alınır, skor elle girilir.</li>
    <li>Karede bir cetvel ya da ölçek bulunması önerilir.</li>
   </ul>
+ </div>
+ <style>
+ .etk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+ .etk div{border:1px dashed #888;border-radius:8px;padding:8px;text-align:center;background:#fff;color:#000;break-inside:avoid}
+ .etk svg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto}
+ .etk b{display:block;font-size:15px;line-height:1.2;margin-top:4px}
+ @media print{header,#cek,#tab,.noprint{display:none!important}#ayr{display:block!important}main{padding:0;max-width:none}
+  #etkcard{border:0;padding:0;max-width:none}.etk{grid-template-columns:repeat(4,1fr);gap:4mm}.etk div{padding:3mm}.etk svg{max-width:40mm}}
+ </style>
+ <div class="card" id="etkcard" style="max-width:760px;margin-top:14px">
+  <h2 class="noprint">Parsel QR etiketleri</h2>
+  <p class="mut noprint">Genotip listesinden her parsel için bir etiket üretir. Etiket metni <code>GENOTİP|TEKERRÜR</code> biçimindedir; uygulama okuyunca genotip ve tekerrürü kendisi seçer. Yazdırınca A4'e 4 sütun sığar. Arazide su geçirmez etiket kâğıdı ya da lamine kullanın.</p>
+  <div class="row noprint"><label>Tür <select id="etkt"><option value="r">Her parsel (genotip + tekerrür)</option><option value="g">Yalnız genotip</option></select></label>
+  <button class="p" id="etkb">Etiketleri oluştur</button><button id="etkp">Yazdır</button></div>
+  <div class="etk" id="etk"></div>
  </div>
 </section>
 </main>
@@ -418,7 +436,8 @@ function unfreeze(){frozen=false;lastRes=null;$('still').hidden=true;$('retake')
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};
 
 // ---------- QR ----------
-function gotQR(v){qrOn=false;qrPause=performance.now()+4000;okSince=0;$('qr').textContent='QR oku';const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
+function gotQR(v){if(/^(https?:|www\.)/i.test(v.trim())){qrOn=false;qrLbl();qrPause=performance.now()+4000;note('Bu QR bir internet adresi içeriyor ('+v.slice(0,40)+'), parsel etiketi değil. Etiketleri Ayarlar sekmesinden oluşturun.',7000);return}
+ qrOn=false;qrPause=performance.now()+4000;okSince=0;qrLbl();const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
  let yeni=false;if(gn&&!S.genos.includes(gn)){S.genos.push(gn);save();fillSel();yeni=true}if(gn)$('geno').value=gn;if(rp&&+rp>=1&&+rp<=S.nrep)$('rep').value=rp;unfreeze();
  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
  const okMsg=`<div class="res" style="border:2px solid var(--g)"><b>QR okundu:</b> ${esc(v)}<br>Genotip: <b>${esc($('geno').value)}</b> · Tekerrür: <b>${esc($('rep').value)}</b>${yeni?'<br><span class="mut">Bu genotip listede yoktu, eklendi.</span>':''}${rp&&!(+rp>=1&&+rp<=S.nrep)?'<br><span class="mut">Tekerrür '+esc(rp)+' geçersiz, değiştirilmedi.</span>':''}</div>`;
@@ -431,6 +450,9 @@ function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||sr
  // 1) bütün kare, küçültülmüş  2) ortadaki bölge, tam çözünürlükte (küçük/uzak kodlar için)
  const w=Math.min(800,sw),h=Math.round(sh*w/sw);qc.width=w;qc.height=h;qx.drawImage(src,0,0,w,h);
  let r=jsQR(qx.getImageData(0,0,w,h).data,w,h,opt);if(r)return r.data;
+ // küçültülmüş + yumuşatılmış kare (ekran/baskı hare desenine karşı)
+ const w2=Math.min(360,sw),h2=Math.round(sh*w2/sw);qc.width=w2;qc.height=h2;qx.imageSmoothingQuality='high';qx.filter='blur(1px)';qx.drawImage(src,0,0,w2,h2);qx.filter='none';
+ r=jsQR(qx.getImageData(0,0,w2,h2).data,w2,h2,opt);if(r)return r.data;
  const cs=Math.min(sw,sh,900),cx0=(sw-cs)/2,cy0=(sh-cs)/2;qc.width=cs;qc.height=cs;qx.drawImage(src,cx0,cy0,cs,cs,0,0,cs,cs);
  r=jsQR(qx.getImageData(0,0,cs,cs).data,cs,cs,opt);return r?r.data:null}
 window.DUS.decodeQR=decodeQR;
@@ -439,11 +461,12 @@ function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;qrPa
  if(qrDet){qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});return}
  let v=null;try{v=decodeQR(vid)}catch(e){qrErr++;if(qrErr===1||qrErr%20===0)note('QR çözücü hatası ('+qrErr+'): '+((e&&e.message)||e),3000)}
  if(v)gotQR(v)}
-$('qr').onclick=()=>{
+const qrLbl=()=>document.querySelectorAll('.qrb').forEach(b=>{b.textContent=qrOn?'QR aranıyor… (durdur)':'QR oku';b.classList.toggle('r',qrOn)});
+$('qr').onclick=$('qr2').onclick=()=>{
  if(!stream){note('Önce "Kamerayı ve su terazisini başlat" düğmesine dokunun.');$('cam').scrollIntoView({block:'center'});return}
  if(!qrDet&&'BarcodeDetector' in window){try{qrDet=new BarcodeDetector({formats:['qr_code']})}catch(e){qrDet=null}}
  if(!qrDet&&!window.jsQR){note('QR okuyucu dosyası (jsQR.js) yüklenemedi. GitHub deposunda jsQR.js olduğundan emin olun.',8000);return}
- if(frozen)unfreeze();qrOn=!qrOn;qrPass=0;$('qr').textContent=qrOn?'QR aranıyor…':'QR oku';
+ if(frozen)unfreeze();qrOn=!qrOn;qrPass=0;qrLbl();
  if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.'};
 
 // ---------- olaylar ----------
@@ -490,8 +513,19 @@ let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').tex
 
 fillSel();drawTrait();
 
+// ---------- QR etiketleri ----------
+function qrSVG(txt){const q=qrcode(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}
+$('etkb').onclick=()=>{
+ if(!window.qrcode){$('etk').innerHTML='<p>QR üretici (qrcode.js) yüklenemedi.</p>';return}
+ qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+ const L=[];S.genos.forEach(gn=>{if($('etkt').value==='g')L.push([gn,gn,'']);else for(let r=1;r<=S.nrep;r++)L.push([gn+'|'+r,gn,'T'+r])});
+ $('etk').innerHTML=L.map(([t,gn,r])=>`<div>${qrSVG(t)}<b>${esc(gn)}</b>${r?`<span>${esc(r)}</span>`:''}</div>`).join('');
+ $('etkp').textContent='Yazdır ('+L.length+' etiket)'};
+$('etkp').onclick=()=>{if(!$('etk').children.length)$('etkb').click();try{window.print()}catch(e){}};
+window.DUS.qrSVG=qrSVG;
+
 // ---------- çevrimdışı çalışma ----------
-const SURUM='1.6 · 14.12.2026';
+const SURUM='1.7 · 14.12.2026';
 $('surum').textContent=SURUM;
 const qrDurum=()=>{$('qrd').textContent='BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ (jsQR.js eksik)')};
 addEventListener('load',qrDurum);
