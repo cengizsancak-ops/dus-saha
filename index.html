@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="DUS Saha">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#1f6b34">
+<script src="jsQR.js" defer></script>
 <meta name="claude:search" content="Tablet için arazi uygulaması: su terazili kamera ön izlemesiyle bitki organlarını doğru açıdan fotoğraflar, yaprak ve meyve şeklini referans çizimlerle karşılaştırıp DUS skorunu önerir ve çizelgeye işler. Çizelge CSV olarak dışa aktarılır.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f7f4,#101410);--card:light-dark(#fff,#1a211a);--ink:light-dark(#14201a,#e8efe8);--mut:light-dark(#5b6b60,#9aab9e);--g:#1f6b34;--gl:light-dark(#e3efe5,#1e3324);--r:#d7261e;--line:light-dark(#d6ddd6,#2d3a2f)}
@@ -158,8 +159,9 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
   <label>Açı toleransı (°) <input type="number" id="tol" min="1" max="10" step="0.5" style="width:90px"></label></div>
   <p><label class="row"><input type="checkbox" id="dl"> Her çekilen fotoğrafı cihaza indir (genotip_tekerrür_özellik adıyla)</label></p>
   <div class="row"><button class="p" id="save">Kaydet</button><button class="r" id="wipe">Tüm skorları sil</button></div>
+  <p class="mut">Sürüm <span id="surum"></span> · <span id="offl"></span></p>
   <h2 style="margin-top:20px">QR etiketi biçimi</h2>
-  <p class="mut">Parsel etiketindeki QR kodu şu metni içermeli: <code>GENOTİP|TEKERRÜR</code>, örneğin <code>UHF CAP-1|2</code>. Yalnızca genotip adı da kabul edilir. QR okuma Android Chrome'da çalışır.</p>
+  <p class="mut">Parsel etiketindeki QR kodu şu metni içermeli: <code>GENOTİP|TEKERRÜR</code>, örneğin <code>UHF CAP-1|2</code>. Yalnızca genotip adı da kabul edilir. QR okuma iPhone, iPad ve Android'de çalışır.</p>
   <h2 style="margin-top:20px">Çekim kuralları</h2>
   <ul class="mut">
    <li><b>Tepeden</b> (yaprak, meyve): organ düz, tek renk bir pano üzerinde (beyaz ya da siyah). Tablet panoya paralel tutulur. Yaprakta sap aşağıda, meyvede sap yukarıda olmalı.</li>
@@ -366,8 +368,9 @@ function loop(){
   else if(k){const ok=k.e<=S.tol;l.classList.toggle('ok',ok);$('deg').textContent=k.e.toFixed(1)+'°';
    const R=37,cl=v=>Math.max(-1,Math.min(1,v));$('bub').style.transform=`translate(${cl(k.bx*3)*R}px,${cl(k.by*3)*R}px)`;
    $('hint').textContent=ok?(($('auto').checked&&t.v!=='yakin')?'Açı uygun, sabit tutun…':'Açı uygun, çekebilirsiniz.'):(t.v==='ust'?'Tableti panoya paralel tutun.':'Tableti dik tutun, ufku düzeltin.');
-   if(ok){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
-  if(qrOn&&qrDet&&performance.now()-qrT>400&&(qrT=performance.now()))qrDet.detect(vid).then(r=>{if(r[0])gotQR(r[0].rawValue)}).catch(()=>{});
+   if(ok&&!qrOn){if(!okSince)okSince=performance.now();if($('auto').checked&&performance.now()-okSince>700){okSince=0;snap();}}else okSince=0;}
+  if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.';
+  if(qrOn)scanQR();
  }
  requestAnimationFrame(loop);
 }
@@ -408,9 +411,21 @@ const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.g
 // ---------- QR ----------
 function gotQR(v){qrOn=false;$('qr').textContent='QR oku';const [gn,rp]=v.split(/[|;]/).map(s=>s.trim());
  if(gn&&!S.genos.includes(gn)){S.genos.push(gn);save();fillSel()}if(gn)$('geno').value=gn;if(rp&&+rp>=1&&+rp<=S.nrep)$('rep').value=rp;unfreeze();}
-$('qr').onclick=()=>{if(!('BarcodeDetector' in window)){$('res').innerHTML='<div class="res">Bu tarayıcı QR okumayı desteklemiyor (Android Chrome destekler). Genotipi listeden seçin.</div>';return}
+// Yerleşik okuyucu (Android Chrome) yoksa uygulamayla gelen jsQR kullanılır (iPhone, iPad, diğerleri)
+const qc=document.createElement('canvas'),qx=qc.getContext('2d',{willReadFrequently:true});
+function decodeQR(src){const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!window.jsQR)return null;
+ const w=Math.min(800,sw),h=Math.round(sh*w/sw);qc.width=w;qc.height=h;qx.drawImage(src,0,0,w,h);
+ const r=jsQR(qx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});return r?r.data:null}
+window.DUS.decodeQR=decodeQR;
+function scanQR(){const now=performance.now();if(now-qrT<350)return;qrT=now;
+ if(qrDet)qrDet.detect(vid).then(r=>{if(qrOn&&r[0])gotQR(r[0].rawValue)}).catch(()=>{});
+ else{const v=decodeQR(vid);if(v)gotQR(v)}}
+$('qr').onclick=()=>{
  if(!stream){$('res').innerHTML='<div class="res">Önce kamerayı başlatın.</div>';return}
- qrDet=qrDet||new BarcodeDetector({formats:['qr_code']});qrOn=!qrOn;$('qr').textContent=qrOn?'QR aranıyor…':'QR oku'};
+ if(!qrDet&&'BarcodeDetector' in window){try{qrDet=new BarcodeDetector({formats:['qr_code']})}catch(e){qrDet=null}}
+ if(!qrDet&&!window.jsQR){$('res').innerHTML='<div class="res">QR okuyucu yüklenemedi. Sayfayı bir kez internete bağlıyken açın.</div>';return}
+ if(frozen)unfreeze();qrOn=!qrOn;$('qr').textContent=qrOn?'QR aranıyor…':'QR oku';
+ if(qrOn)$('hint').textContent='QR etiketini kameraya gösterin.'};
 
 // ---------- olaylar ----------
 $('start').onclick=startCam;$('snap').onclick=()=>{if(frozen)unfreeze();else snap()};$('retake').onclick=unfreeze;
@@ -455,6 +470,15 @@ $('save').onclick=()=>{S.trial=$('trial').value.trim()||'DUS';S.genos=$('glist')
 let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='Emin misiniz? Tekrar dokunun';setTimeout(()=>{wipeArm=false;$('wipe').textContent='Tüm skorları sil'},4000);return}S.data={};S.thumbs={};save();wipeArm=false;$('wipe').textContent='Silindi'};
 
 fillSel();drawTrait();
+
+// ---------- çevrimdışı çalışma ----------
+const SURUM='1.1 · 14.12.2026';
+$('surum').textContent=SURUM;
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+ navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır. Uygulama internetsiz de açılır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
+ const hadCtl=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)$('offl').textContent='Yeni sürüm yüklendi. Uygulamayı bir kez kapatıp açın.'});
+}else $('offl').textContent='Çevrimdışı çalışma yalnızca HTTPS adresinde (GitHub Pages) etkin.';
 }
 </script>
 </body>
