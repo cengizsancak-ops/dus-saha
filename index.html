@@ -592,14 +592,18 @@ function drawSet(){$('tol').value=S.set.tol;$('coin').value=S.set.coin;$('c12a')
 $('save').onclick=()=>{S.set.tol=Math.max(1,+$('tol').value||3);S.set.coin=+$('coin').value||26.15;S.set.c12a=+$('c12a').value||1.6;S.set.c12b=+$('c12b').value||2.2;S.set.dl=$('dl').checked;S.set.wpl=$('wpl').checked;save();drawTrait();$('save').textContent='Kaydedildi';setTimeout(()=>$('save').textContent='Kaydet',1500)};
 let wipeArm=false;$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='Emin misiniz? Tekrar dokunun';setTimeout(()=>{wipeArm=false;$('wipe').textContent='Tüm kayıtları sil'},4000);return}
  S=JSON.parse(JSON.stringify(DEF));CAT=mkCat(TG76);demoPlan();save();fillSel();drawTrait();wipeArm=false;$('wipe').textContent='Silindi'};
-const SURUM='1.11 · 15.12.2026';$('surum').textContent=SURUM;
+const SURUM='1.11.1 · 15.12.2026';$('surum').textContent=SURUM;
 const qrDurum=()=>{$('qrd').textContent=('BarcodeDetector' in window?'QR okuyucu: yerleşik':(window.jsQR?'QR okuyucu: jsQR hazır':'QR okuyucu: YÜKLENEMEDİ'))+' · Excel: '+(window.XLSX?'hazır':'YÜKLENEMEDİ')};
 addEventListener('load',qrDurum);
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
  navigator.serviceWorker.register('sw.js').then(()=>{$('offl').textContent='Çevrimdışı çalışma: hazır.'}).catch(e=>{$('offl').textContent='Çevrimdışı çalışma kurulamadı ('+esc(e.message||e)+').'});
  const hadCtl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)$('offl').textContent='Yeni sürüm yüklendi. Uygulamayı bir kez kapatıp açın.'});
 }else $('offl').textContent='Çevrimdışı çalışma yalnızca HTTPS adresinde etkin.';
-$('upd').onclick=async()=>{if(!navigator.onLine){$('offl').textContent='İnternet yok.';return}$('upd').textContent='Denetleniyor…';try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}setTimeout(()=>location.reload(),1200)};
+$('upd').onclick=async()=>{if(!navigator.onLine){$('offl').textContent='İnternet yok.';return}$('upd').textContent='Denetleniyor…';$('upd').disabled=true;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ try{const r=navigator.serviceWorker&&await Promise.race([navigator.serviceWorker.getRegistration(),wait(3000)]);if(r)await Promise.race([r.update(),wait(6000)])}catch(e){}
+ try{await Promise.race([fetch('./index.html',{cache:'reload'}),wait(6000)])}catch(e){}
+ location.reload()};
 
 demoPlan();ti=CAT.findIndex(t=>t.no===33);if(S.set.donem)$('donem').value=S.set.donem;fillSel();drawTrait();
 // ===== Sesle giriş (deneysel) =====
